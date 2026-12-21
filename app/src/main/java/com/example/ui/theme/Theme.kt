@@ -1,178 +1,98 @@
 package com.example.ui.theme
 
-import android.app.Activity
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.unit.dp
-import androidx.core.view.WindowCompat
-import com.example.data.prefs.ThemeMode
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.unit.LayoutDirection
 import com.example.data.prefs.UserPreferences
-
-@Immutable
-data class DhikrExtendedColors(
-    val isDark: Boolean,
-    val canvas: Color,
-    val cardSurface: Color,
-    val elevatedSurface: Color,
-    val hairline: Color,
-    val primaryText: Color,
-    val secondaryText: Color,
-    val tertiaryText: Color,
-    val accent: Color,
-    val accentSoft: Color,
-    val ringMorning: Color,
-    val ringEvening: Color,
-    val ringPeriodic: Color,
-    val destructive: Color
-)
+import com.example.domain.model.AccentOption
+import com.example.domain.model.AdaptiveMode
+import com.example.domain.model.DarkTone
+import com.example.domain.model.ThemeMode
 
 val LocalDhikrColors = staticCompositionLocalOf {
-    DhikrExtendedColors(
+    AppleColorPalette.resolve(
         isDark = true,
-        canvas = CarbonCanvas,
-        cardSurface = CarbonSurface,
-        elevatedSurface = CarbonSurfaceElevated,
-        hairline = CarbonHairline,
-        primaryText = DarkPrimaryText,
-        secondaryText = DarkSecondaryText,
-        tertiaryText = DarkTertiaryText,
-        accent = Color(0xFF30D158),
-        accentSoft = Color(0x2630D158),
-        ringMorning = RingMorningDark,
-        ringEvening = RingEveningDark,
-        ringPeriodic = RingPeriodicDark,
-        destructive = DestructiveDark
+        darkTone = DarkTone.APPLE_OLED,
+        accentOption = AccentOption.GREEN,
+        themeMode = ThemeMode.DARK
     )
 }
 
-private val AppleShapes = Shapes(
-    extraSmall = RoundedCornerShape(10.dp),
-    small = RoundedCornerShape(14.dp),
-    medium = RoundedCornerShape(18.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp)
-)
+val LocalReadingScale = staticCompositionLocalOf { 1.0f }
+val LocalUseAmiri = staticCompositionLocalOf { true }
+val LocalShowDiacritics = staticCompositionLocalOf { true }
+val LocalAdaptiveMode = staticCompositionLocalOf { AdaptiveMode.STANDARD }
 
 @Composable
-fun DhikrTheme(
-    preferences: UserPreferences,
+fun DhikrAppTheme(
+    prefs: UserPreferences,
     content: @Composable () -> Unit
 ) {
     val systemDark = isSystemInDarkTheme()
-    val isDark = when (preferences.themeMode) {
-        ThemeMode.CHARCOAL_DARK -> true
-        ThemeMode.LIGHT -> false
+    val isDark = when (prefs.themeMode) {
         ThemeMode.SYSTEM -> systemDark
+        ThemeMode.LIGHT -> false
+        ThemeMode.PAPER -> false
+        ThemeMode.DARK -> true
     }
 
-    val accent = preferences.accentPalette.primaryColor(isDark)
-    val accentSoft = accent.copy(alpha = if (isDark) 0.17f else 0.12f)
-
-    val extendedColors = if (isDark) {
-        DhikrExtendedColors(
-            isDark = true,
-            canvas = preferences.charcoalTone.canvasColor(),
-            cardSurface = preferences.charcoalTone.surfaceColor(),
-            elevatedSurface = preferences.charcoalTone.elevatedColor(),
-            hairline = preferences.charcoalTone.hairlineColor(),
-            primaryText = DarkPrimaryText,
-            secondaryText = DarkSecondaryText,
-            tertiaryText = DarkTertiaryText,
-            accent = accent,
-            accentSoft = accentSoft,
-            ringMorning = RingMorningDark,
-            ringEvening = RingEveningDark,
-            ringPeriodic = RingPeriodicDark,
-            destructive = DestructiveDark
-        )
+    val tokens = AppleColorPalette.resolve(
+        isDark = isDark,
+        darkTone = prefs.darkTone,
+        accentOption = prefs.accentOption,
+        themeMode = prefs.themeMode
+    )
+    val effectiveScale = if (prefs.adaptiveMode == AdaptiveMode.SENIORS) {
+        maxOf(prefs.fontScale, 1.55f)
     } else {
-        DhikrExtendedColors(
-            isDark = false,
-            canvas = LightCanvas,
-            cardSurface = LightSurface,
-            elevatedSurface = LightSurfaceElevated,
-            hairline = LightHairline,
-            primaryText = LightPrimaryText,
-            secondaryText = LightSecondaryText,
-            tertiaryText = LightTertiaryText,
-            accent = accent,
-            accentSoft = accentSoft,
-            ringMorning = RingMorningLight,
-            ringEvening = RingEveningLight,
-            ringPeriodic = RingPeriodicLight,
-            destructive = DestructiveLight
-        )
+        prefs.fontScale
     }
 
-    val colorScheme = if (isDark) {
+    val m3Scheme = if (isDark) {
         darkColorScheme(
-            primary = accent,
-            onPrimary = Color(0xFF0A0A0C),
-            primaryContainer = accentSoft,
-            onPrimaryContainer = accent,
-            secondary = extendedColors.ringEvening,
-            onSecondary = Color.White,
-            background = extendedColors.canvas,
-            onBackground = extendedColors.primaryText,
-            surface = extendedColors.cardSurface,
-            onSurface = extendedColors.primaryText,
-            surfaceVariant = extendedColors.elevatedSurface,
-            onSurfaceVariant = extendedColors.secondaryText,
-            outline = extendedColors.hairline,
-            outlineVariant = extendedColors.hairline,
-            error = extendedColors.destructive,
-            onError = Color.White
+            primary = tokens.accent,
+            onPrimary = tokens.background,
+            secondary = tokens.gold,
+            background = tokens.background,
+            surface = tokens.cardBackground,
+            surfaceVariant = tokens.tertiaryBackground,
+            onBackground = tokens.primaryText,
+            onSurface = tokens.primaryText,
+            onSurfaceVariant = tokens.secondaryText,
+            error = tokens.destructive
         )
     } else {
         lightColorScheme(
-            primary = accent,
-            onPrimary = Color.White,
-            primaryContainer = accentSoft,
-            onPrimaryContainer = accent,
-            secondary = extendedColors.ringEvening,
-            onSecondary = Color.White,
-            background = extendedColors.canvas,
-            onBackground = extendedColors.primaryText,
-            surface = extendedColors.cardSurface,
-            onSurface = extendedColors.primaryText,
-            surfaceVariant = extendedColors.elevatedSurface,
-            onSurfaceVariant = extendedColors.secondaryText,
-            outline = extendedColors.hairline,
-            outlineVariant = extendedColors.hairline,
-            error = extendedColors.destructive,
-            onError = Color.White
+            primary = tokens.accent,
+            onPrimary = tokens.cardBackground,
+            secondary = tokens.gold,
+            background = tokens.background,
+            surface = tokens.cardBackground,
+            surfaceVariant = tokens.tertiaryBackground,
+            onBackground = tokens.primaryText,
+            onSurface = tokens.primaryText,
+            onSurfaceVariant = tokens.secondaryText,
+            error = tokens.destructive
         )
     }
 
-    val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window
-            if (window != null) {
-                WindowCompat.getInsetsController(window, view).apply {
-                    isAppearanceLightStatusBars = !isDark
-                    isAppearanceLightNavigationBars = !isDark
-                }
-            }
-        }
-    }
-
-    CompositionLocalProvider(LocalDhikrColors provides extendedColors) {
+    CompositionLocalProvider(
+        LocalLayoutDirection provides LayoutDirection.Rtl,
+        LocalDhikrColors provides tokens,
+        LocalReadingScale provides effectiveScale,
+        LocalUseAmiri provides prefs.useAmiriReadingFont,
+        LocalShowDiacritics provides prefs.showDiacritics,
+        LocalAdaptiveMode provides prefs.adaptiveMode
+    ) {
         MaterialTheme(
-            colorScheme = colorScheme,
-            typography = buildDhikrTypography(preferences.fontScale),
-            shapes = AppleShapes,
+            colorScheme = m3Scheme,
+            typography = buildAppleTypography(effectiveScale),
             content = content
         )
     }

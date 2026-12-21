@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <paths>
-    <cache-path name="shared_cards" path="shared_cards/" />
+    <cache-path name="shared_cards" path="share_cards/" />
+    <cache-path name="backup_exports" path="backups/" />
+    <files-path name="custom_audio" path="custom_audio/" />
 </paths>

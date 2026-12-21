@@ -1,23 +1,30 @@
 <resources>
     <string name="app_name">ذَكِّر</string>
 
-    <!-- 4 Apple iOS 18 Navigation Tabs -->
     <string name="nav_today">اليوم</string>
+    <string name="nav_quran">القرآن</string>
     <string name="nav_adhkar">الأذكار</string>
-    <string name="nav_reminders">المنبّهات</string>
-    <string name="nav_settings">الإعدادات</string>
+    <string name="nav_ilm">العلم</string>
+    <string name="nav_prayer_tools">الصلاة والأدوات</string>
 
-    <!-- Notification Channels & Actions -->
-    <string name="channel_high_name">منبّهات ذَكِّر الفورية</string>
-    <string name="channel_high_desc">إشعارات فورية للتذكير بالصلاة على النبي ﷺ والأذكار اليومية</string>
-    <string name="channel_gentle_name">تذكيرات ذَكِّر الهادئة</string>
-    <string name="channel_gentle_desc">إشعارات هادئة في شريط التنبيهات</string>
-    <string name="notif_action_done">تم الذكر ✓</string>
-    <string name="notif_action_speak">إعادة الصوت</string>
-    <string name="notif_action_stop">إيقاف</string>
+    <string name="tile_quick_tasbih">تسبيح ذَكِّر</string>
+    <string name="widget_next_prayer_label">الصلاة القادمة والتاريخ الهجري</string>
+    <string name="widget_salawat_label">عدّاد الصلاة على النبي ﷺ</string>
+    <string name="widget_dhikr_label">ذكر الوقت الحالي</string>
 
-    <!-- Developer Credit -->
-    <string name="developer_label">المطور</string>
-    <string name="developer_name">عبد الرحمن الذرحاني</string>
-    <string name="app_version_label">الإصدار 2.0 (iOS 18 Design)</string>
+    <string name="channel_prayer_name">مواقيت الصلاة والأذان</string>
+    <string name="channel_prayer_desc">تنبيهات الصلوات الخمس وتنبيه ما قبل الأذان</string>
+    <string name="channel_salawat_name">منبّه الصلاة على النبي ﷺ</string>
+    <string name="channel_salawat_desc">تذكيرات دورية بالصلاة على النبي ﷺ والأذكار</string>
+    <string name="channel_silent_name">تنبيهات ذَكِّر الصامتة</string>
+    <string name="channel_silent_desc">إشعارات هادئة بدون صوت</string>
+    <string name="channel_audio_service_name">تلاوات وأذكار ذَكِّر المسموعة</string>
+    <string name="channel_audio_service_desc">تشغيل الأذان والأذكار والتلاوات الصوتية</string>
+    <string name="notif_action_salawat_plus">صلّيت على النبي ﷺ (+1)</string>
+    <string name="notif_action_prayer_done">تمّت الصلاة ✅</string>
+    <string name="notif_action_stop">إيقاف الصوت</string>
+
+    <string name="developer_label">تطوير</string>
+    <string name="developer_name">عبدالرحمن الذرحاني</string>
+    <string name="app_version_label">الإصدار 4.0 • يعمل بالكامل بدون إنترنت</string>
 </resources>

@@ -1,14 +1,9 @@
 package com.example.ui.screens
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,271 +13,333 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.AccessibilityNew
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Bedtime
-import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Flight
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.Mosque
 import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material.icons.rounded.SwapHoriz
-import androidx.compose.material.icons.rounded.TouchApp
-import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material.icons.rounded.Remove
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Spa
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.example.data.db.DailyLogEntity
-import com.example.data.db.DhikrCategory
-import com.example.data.db.DhikrEntity
-import com.example.data.prefs.UserPreferences
-import com.example.reminder.ReminderTimeUtils
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.domain.model.AdaptiveMode
+import com.example.domain.model.MainTab
+import com.example.domain.model.SalawatFormula
+import com.example.domain.model.ShareCardPayload
+import com.example.domain.seed.AdhkarAndRuqyahSeed
+import com.example.engine.ArabicTextGuard
 import com.example.ui.components.AppleFitnessRingsCanvas
-import com.example.ui.components.AppleGroupedSection
-import com.example.ui.components.AppleIconBadge
 import com.example.ui.components.IosCollapsingTopBar
-import com.example.ui.theme.FridayGoldDark
-import com.example.ui.theme.FridayGoldLight
+import com.example.ui.components.IosHairlineDivider
+import com.example.ui.components.IosIconBadge
+import com.example.ui.components.IosInsetGroupedCard
+import com.example.ui.components.NinetyDayConsistencyGrid
+import com.example.ui.components.TapticEngine
 import com.example.ui.theme.LocalDhikrColors
-import com.example.ui.theme.dhikrReadingTextStyle
-import com.example.ui.theme.formatWithDiacriticsPreference
-import java.util.Calendar
+import com.example.ui.theme.LocalReadingScale
+import com.example.ui.theme.LocalShowDiacritics
+import com.example.ui.theme.LocalUseAmiri
+import com.example.ui.theme.vocalizedArabicStyle
+import com.example.ui.viewmodel.DhikrAppViewModel
+import java.time.LocalDate
+import java.time.LocalTime
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun TodayScreen(
-    preferences: UserPreferences,
-    allAdhkar: List<DhikrEntity>,
-    todayLog: DailyLogEntity,
-    streakDays: Int,
+    viewModel: DhikrAppViewModel,
     hasNotificationPermission: Boolean,
-    onRequestNotificationPermission: () -> Unit,
-    onOpenCategory: (DhikrCategory) -> Unit,
-    onOpenTasbihSheet: () -> Unit,
-    onTapSalawat: () -> Unit,
-    onCycleSalawatFormula: () -> Unit,
-    modifier: Modifier = Modifier
+    onRequestNotificationPermission: () -> Unit
 ) {
     val colors = LocalDhikrColors.current
-    val haptic = LocalHapticFeedback.current
+    val readingScale = LocalReadingScale.current
+    val useAmiri = LocalUseAmiri.current
+    val showDiacritics = LocalShowDiacritics.current
+    val view = LocalView.current
+
+    val prefs by viewModel.prefs.collectAsStateWithLifecycle()
+    val hijri by viewModel.hijriDate.collectAsStateWithLifecycle()
+    val schedule by viewModel.prayerSchedule.collectAsStateWithLifecycle()
+    val logs by viewModel.recentDailyLogs.collectAsStateWithLifecycle()
+    val qadaFasting by viewModel.qadaFasting.collectAsStateWithLifecycle()
+    val dailyKhawater by viewModel.dailyKhawater.collectAsStateWithLifecycle()
+
     val listState = rememberLazyListState()
+    val isCollapsed by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70 } }
 
-    val currentHour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val greeting = when (currentHour) {
-        in 4..11 -> "صباح الخير والسكينة"
+    var showAdaptiveSheet by remember { mutableStateOf(false) }
+    var showRetroactiveSheet by remember { mutableStateOf(false) }
+
+    val todayIso = remember { LocalDate.now().toString() }
+    val todayLog = logs.firstOrNull { it.dateIso == todayIso }
+    val salawatCount = todayLog?.salawatCount ?: 0
+    val adhkarDone = todayLog?.adhkarCompleted ?: 0
+    val quranPages = todayLog?.quranPagesRead ?: 0
+    val streak = remember(logs) { viewModel.computeCurrentStreak(logs) }
+
+    val hour = remember { LocalTime.now().hour }
+    val greeting = when (hour) {
+        in 4..11 -> "صباح الخير والبركة"
         in 12..16 -> "طاب يومك بذكر الله"
-        else -> "مساء الطمأنينة والذكر"
+        in 17..20 -> "مساء الطمأنينة والسكينة"
+        else -> "ليلة هادئة ومباركة"
     }
-    val (hijriDate, gregorianDate) = remember { ReminderTimeUtils.formatHijriAndGregorianDate() }
-    val smartCard = remember { ReminderTimeUtils.getSmartContextualSuggestion() }
+    val isGoldenFriday = remember { viewModel.isGoldenFridayWindow() }
 
-    val morningItems = remember(allAdhkar) { allAdhkar.filter { it.category == DhikrCategory.MORNING.name } }
-    val eveningItems = remember(allAdhkar) { allAdhkar.filter { it.category == DhikrCategory.EVENING.name } }
-    val targetCategoryItems = remember(allAdhkar, smartCard.targetCategory) {
-        allAdhkar.filter { it.category == smartCard.targetCategory.name }
-    }
+    val dayOfYear = remember { LocalDate.now().dayOfYear }
+    val dailyVerse = AdhkarAndRuqyahSeed.dailyWisdomVerses[dayOfYear % AdhkarAndRuqyahSeed.dailyWisdomVerses.size]
+    val dailyHadith = AdhkarAndRuqyahSeed.dailyWisdomHadiths[dayOfYear % AdhkarAndRuqyahSeed.dailyWisdomHadiths.size]
 
-    val morningDone = morningItems.count { it.isCompleted }
-    val morningTotal = morningItems.size.coerceAtLeast(1)
-    val eveningDone = eveningItems.count { it.isCompleted }
-    val eveningTotal = eveningItems.size.coerceAtLeast(1)
-
-    val morningProgress = morningDone.toFloat() / morningTotal.toFloat()
-    val eveningProgress = eveningDone.toFloat() / eveningTotal.toFloat()
-    val salawatGoal = preferences.dailySalawatGoal.coerceAtLeast(1)
-    val salawatProgress = (todayLog.salawatCount.toFloat() / salawatGoal.toFloat()).coerceIn(0f, 1f)
-
-    var pulseTrigger by remember { mutableIntStateOf(0) }
-    val pulseScale by animateFloatAsState(
-        targetValue = if (pulseTrigger % 2 == 1) 0.97f else 1f,
-        animationSpec = spring(stiffness = Spring.StiffnessHigh, dampingRatio = Spring.DampingRatioMediumBouncy),
-        label = "salawat_pulse"
-    )
-
-    Column(modifier = modifier.fillMaxSize()) {
-        IosCollapsingTopBar(
-            title = "اليوم",
-            listState = listState,
-            trailingAction = {
-                if (streakDays > 0) {
+    Column(modifier = Modifier.fillMaxSize().background(colors.background)) {
+        IosCollapsingTopBar(title = "اليوم", collapsed = isCollapsed)
+        LazyColumn(
+            state = listState,
+            modifier = Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(top = 12.dp, bottom = 100.dp, start = 16.dp, end = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Large iOS Title + Greeting + Hijri & Gregorian + Quick Adaptive Mode Pill
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.LocalFireDepartment,
-                            contentDescription = null,
-                            tint = colors.ringMorning,
-                            modifier = Modifier.size(16.dp)
-                        )
                         Text(
-                            text = "$streakDays",
+                            text = hijri.formattedAr,
                             style = MaterialTheme.typography.labelLarge,
-                            color = colors.ringMorning
+                            color = colors.accent
                         )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.cardBackground,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        val nextScale = if (prefs.fontScale >= 1.35f) 1.0f else (prefs.fontScale + 0.15f)
+                                        viewModel.setFontScale(nextScale)
+                                    }
+                                    .testTag("quick_font_scale_pill")
+                            ) {
+                                Text(
+                                    text = "حجم الخط أ+",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.gold,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                            Surface(
+                                shape = CircleShape,
+                                color = colors.cardBackground,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { showAdaptiveSheet = true }
+                                    .testTag("adaptive_mode_pill")
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = when (prefs.adaptiveMode) {
+                                            AdaptiveMode.SENIORS -> Icons.Rounded.AccessibilityNew
+                                            AdaptiveMode.HAID_NIFAS -> Icons.Rounded.Spa
+                                            AdaptiveMode.TRAVELER -> Icons.Rounded.Flight
+                                            AdaptiveMode.STANDARD -> Icons.Rounded.Tune
+                                        },
+                                        contentDescription = "تبديل وضع القراءة",
+                                        tint = colors.accent,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = when (prefs.adaptiveMode) {
+                                            AdaptiveMode.STANDARD -> "الأوضاع"
+                                            AdaptiveMode.SENIORS -> "الخط الكبير"
+                                            AdaptiveMode.HAID_NIFAS -> "العذر الشرعي"
+                                            AdaptiveMode.TRAVELER -> "وضع السفر"
+                                        },
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = colors.primaryText
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Text(
+                        text = "اليوم",
+                        style = MaterialTheme.typography.displaySmall,
+                        color = colors.primaryText
+                    )
+                    Text(
+                        text = "$greeting  •  ${hijri.gregorianFormattedAr}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = colors.secondaryText
+                    )
+
+                    // Virtuous Days Auto-Badges
+                    if (hijri.virtuousBadges.isNotEmpty()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp)
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            hijri.virtuousBadges.forEach { badge ->
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (badge.isGolden) colors.gold.copy(alpha = 0.18f) else colors.accent.copy(alpha = 0.15f)
+                                ) {
+                                    Text(
+                                        text = "✦ ${badge.titleAr}",
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = if (badge.isGolden) colors.gold else colors.accent,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
-        )
 
-        Box(
-            modifier = Modifier.fillMaxSize(),
-            contentAlignment = Alignment.TopCenter
-        ) {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .widthIn(max = 680.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
-            ) {
-                // 1. iOS Large Title + Hijri & Gregorian Date Header
+            // Notification Permission polite banner if denied
+            if (!hasNotificationPermission) {
                 item {
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    IosInsetGroupedCard {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
-                            Text(
-                                text = if (hijriDate.isNotBlank()) "$hijriDate • $gregorianDate" else gregorianDate,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.secondaryText
-                            )
-                            if (streakDays > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = colors.ringMorning.copy(alpha = 0.15f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.LocalFireDepartment,
-                                            contentDescription = "سلسلة الالتزام",
-                                            tint = colors.ringMorning,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = "$streakDays يوم",
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.ringMorning
-                                        )
-                                    }
-                                }
+                            IosIconBadge(Icons.Rounded.NotificationsActive, colors.gold)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("تفعيل إشعارات الصلاة والذكر", style = MaterialTheme.typography.titleMedium, color = colors.primaryText)
+                                Text("اسمح بالإشعارات لتصلك تنبيهات الأذان والصلاة على النبي ﷺ.", style = MaterialTheme.typography.bodySmall, color = colors.secondaryText)
                             }
-                        }
-
-                        Text(
-                            text = "اليوم",
-                            style = MaterialTheme.typography.displaySmall,
-                            fontWeight = FontWeight.Bold,
-                            color = colors.primaryText
-                        )
-                        Text(
-                            text = greeting,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.secondaryText
-                        )
-                    }
-                }
-
-                // Notification Permission Banner if not granted
-                if (!hasNotificationPermission) {
-                    item {
-                        AppleGroupedSection {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(14.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            TextButton(
+                                onClick = onRequestNotificationPermission,
+                                modifier = Modifier.testTag("grant_notif_btn")
                             ) {
-                                AppleIconBadge(icon = Icons.Rounded.NotificationsActive, tint = colors.accent)
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "تفعيل إشعارات التذكير",
-                                        style = MaterialTheme.typography.bodyLarge,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = colors.primaryText
-                                    )
-                                    Text(
-                                        text = "اسمح بالإشعارات ليذكّرك التطبيق بالصلاة على النبي ﷺ والأذكار.",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.secondaryText
-                                    )
-                                }
-                                TextButton(
-                                    onClick = onRequestNotificationPermission,
-                                    modifier = Modifier.testTag("grant_notification_permission_button")
-                                ) {
-                                    Text("سماح", color = colors.accent, fontWeight = FontWeight.Bold)
-                                }
+                                Text("تفعيل", color = colors.accent, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
                 }
+            }
 
-                // 2. Smart Contextual Time / Friday Card
+            // SENIORS SIMPLE MODE: 4 Giant High-Contrast Accessible Cards
+            if (prefs.adaptiveMode == AdaptiveMode.SENIORS) {
                 item {
-                    val goldColor = if (colors.isDark) FridayGoldDark else FridayGoldLight
-                    val cardTint = if (smartCard.isFridaySpecial) goldColor else colors.accent
-                    val catDone = targetCategoryItems.count { it.isCompleted }
-                    val catTotal = targetCategoryItems.size.coerceAtLeast(1)
-                    val catProgress = catDone.toFloat() / catTotal.toFloat()
+                    SeniorsSimpleDashboard(
+                        nextPrayerLabel = "${schedule.nextPrayer.prayer.nameAr} • ${schedule.nextPrayer.formattedTime}",
+                        onOpenSurah = { viewModel.jumpToSurah(it) },
+                        onOpenQuran = { viewModel.selectTab(MainTab.QURAN) },
+                        onOpenAdhkar = { viewModel.selectTab(MainTab.ADHKAR) },
+                        onOpenPrayer = { viewModel.selectTab(MainTab.PRAYER_TOOLS) },
+                        onExitSeniors = { viewModel.setAdaptiveMode(AdaptiveMode.STANDARD) }
+                    )
+                }
+            } else {
+                // HAID & NIFAS MODE CARD + QADA RAMADAN TRACKER
+                if (prefs.adaptiveMode == AdaptiveMode.HAID_NIFAS) {
+                    item {
+                        HaidNifasContextualCard(
+                            totalMissed = qadaFasting.totalDaysMissed,
+                            completed = qadaFasting.daysCompleted,
+                            onAddMissed = { viewModel.updateQadaFasting(missedDelta = 1) },
+                            onSubMissed = { viewModel.updateQadaFasting(missedDelta = -1) },
+                            onAddCompleted = { viewModel.updateQadaFasting(completedDelta = 1) },
+                            onOpenMorningAdhkar = { viewModel.jumpToAdhkarCategory(AdhkarAndRuqyahSeed.CAT_MORNING) },
+                            onOpenQuran = { viewModel.selectTab(MainTab.QURAN) }
+                        )
+                    }
+                }
 
+                // TRAVELER MODE FIQH CARD
+                if (prefs.adaptiveMode == AdaptiveMode.TRAVELER) {
+                    item {
+                        TravelerFiqhCard(
+                            cityName = prefs.cityNameAr,
+                            onChangeCity = { viewModel.selectTab(MainTab.PRAYER_TOOLS) }
+                        )
+                    }
+                }
+
+                // APPLE LIVE ACTIVITY NEXT PRAYER CARD
+                item {
                     Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = colors.cardSurface,
-                        border = BorderStroke(
-                            width = if (smartCard.isFridaySpecial) 1.2.dp else 0.6.dp,
-                            color = if (smartCard.isFridaySpecial) goldColor.copy(alpha = 0.55f) else colors.hairline
-                        ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(22.dp))
-                            .clickable { onOpenCategory(smartCard.targetCategory) }
-                            .testTag("smart_time_card")
+                            .clickable { viewModel.selectTab(MainTab.PRAYER_TOOLS) }
+                            .testTag("live_prayer_card"),
+                        shape = RoundedCornerShape(22.dp),
+                        color = colors.cardBackground
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .background(
-                                    Brush.horizontalGradient(
+                                    Brush.linearGradient(
                                         listOf(
-                                            cardTint.copy(alpha = if (colors.isDark) 0.14f else 0.10f),
-                                            Color.Transparent
+                                            colors.accent.copy(alpha = if (colors.isDark) 0.16f else 0.10f),
+                                            colors.cardBackground
                                         )
                                     )
                                 )
@@ -294,387 +351,681 @@ fun TodayScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = cardTint.copy(alpha = 0.18f)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (smartCard.isFridaySpecial) Icons.Rounded.AutoAwesome
-                                            else if (smartCard.targetCategory == DhikrCategory.MORNING) Icons.Rounded.WbSunny
-                                            else Icons.Rounded.Bedtime,
-                                            contentDescription = null,
-                                            tint = cardTint,
-                                            modifier = Modifier.size(15.dp)
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    IosIconBadge(Icons.Rounded.Mosque, colors.accent)
+                                    Column {
+                                        Text(
+                                            text = "الصلاة القادمة • ${schedule.cityNameAr}",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = colors.secondaryText
                                         )
                                         Text(
-                                            text = smartCard.badgeText,
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = cardTint
+                                            text = "${schedule.nextPrayer.prayer.nameAr} (${schedule.nextPrayer.formattedTime})",
+                                            style = MaterialTheme.typography.titleLarge,
+                                            color = colors.primaryText
                                         )
                                     }
                                 }
-
-                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("متبقّي", style = MaterialTheme.typography.labelSmall, color = colors.secondaryText)
                                     Text(
-                                        text = "ابدأ القراءة",
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = cardTint
-                                    )
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                        contentDescription = null,
-                                        tint = cardTint,
-                                        modifier = Modifier.size(18.dp)
+                                        text = schedule.countdownText,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = colors.accent
                                     )
                                 }
                             }
 
-                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = smartCard.title,
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = colors.primaryText
-                                )
-                                Text(
-                                    text = smartCard.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = colors.secondaryText
-                                )
-                            }
+                            IosHairlineDivider(startIndent = 0.dp)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                LinearProgressIndicator(
-                                    progress = { catProgress },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(6.dp)
-                                        .clip(RoundedCornerShape(3.dp)),
-                                    color = cardTint,
-                                    trackColor = colors.elevatedSurface,
-                                    strokeCap = StrokeCap.Round
-                                )
-                                Text(
-                                    text = "$catDone / $catTotal",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = colors.secondaryText
-                                )
+                                SunnahTimeChip("الضحى", schedule.duhaStartFormatted)
+                                SunnahTimeChip("منتصف الليل", schedule.midnightFormatted)
+                                SunnahTimeChip("الثلث الأخير", schedule.lastThirdFormatted)
                             }
                         }
                     }
                 }
 
-                // 3. Interactive Quick Salawat Counter Card
+                // 3 CALM APPLE FITNESS RINGS + RETROACTIVE EDIT + 90-DAY GRID
                 item {
-                    val formula = preferences.selectedSalawatFormula
-                    val displayFormulaText = formula.fullText.formatWithDiacriticsPreference(preferences.showDiacritics)
-                    val animSalawatRing by animateFloatAsState(
-                        targetValue = salawatProgress,
-                        animationSpec = spring(stiffness = Spring.StiffnessLow),
-                        label = "salawat_ring_card"
-                    )
-
-                    Surface(
-                        shape = RoundedCornerShape(22.dp),
-                        color = colors.cardSurface,
-                        border = if (colors.isDark) BorderStroke(0.5.dp, colors.hairline) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .scale(pulseScale)
-                            .clip(RoundedCornerShape(22.dp))
-                            .clickable(
-                                interactionSource = remember { MutableInteractionSource() },
-                                indication = null
-                            ) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                pulseTrigger++
-                                onTapSalawat()
-                            }
-                            .testTag("quick_salawat_card")
+                    IosInsetGroupedCard(
+                        title = "إنجازك اليومي والالتزام",
+                        footer = if (prefs.adaptiveMode == AdaptiveMode.HAID_NIFAS) {
+                            "سلسلتك محفوظة ومجمّدة بلطف طوال أيام العذر الشرعي (${ArabicTextGuard.toArabicDigits(streak)} يوماً)."
+                        } else {
+                            "السلسلة الحالية: ${ArabicTextGuard.toArabicDigits(streak)} يوماً — الاستمرار الهادئ أحب إلى الله."
+                        }
                     ) {
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
+                            modifier = Modifier.padding(16.dp),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(18.dp)
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    AppleIconBadge(
-                                        icon = Icons.Rounded.TouchApp,
-                                        tint = colors.accent
-                                    )
-                                    Column {
-                                        Text(
-                                            text = "الصلاة على النبي ﷺ",
-                                            style = MaterialTheme.typography.titleMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = colors.primaryText
-                                        )
-                                        Text(
-                                            text = "المس البطاقة في أي مكان للعد",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.secondaryText
-                                        )
-                                    }
-                                }
-
-                                Surface(
-                                    shape = RoundedCornerShape(10.dp),
-                                    color = colors.elevatedSurface,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable { onCycleSalawatFormula() }
-                                        .testTag("cycle_salawat_formula_button")
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.SwapHoriz,
-                                            contentDescription = null,
-                                            tint = colors.accent,
-                                            modifier = Modifier.size(16.dp)
-                                        )
-                                        Text(
-                                            text = formula.shortTitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = colors.primaryText
-                                        )
-                                    }
+                                AppleFitnessRingsCanvas(
+                                    quranProgress = quranPages.toFloat() / prefs.dailyQuranPagesGoal.coerceAtLeast(1),
+                                    adhkarProgress = adhkarDone.toFloat() / 8f,
+                                    salawatProgress = salawatCount.toFloat() / prefs.dailySalawatGoal.coerceAtLeast(1)
+                                )
+                                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    RingLegendRow("الورد القرآني", "${ArabicTextGuard.toArabicDigits(quranPages)} / ${ArabicTextGuard.toArabicDigits(prefs.dailyQuranPagesGoal)} ص", colors.green)
+                                    RingLegendRow("الأذكار اليومية", "${ArabicTextGuard.toArabicDigits(adhkarDone)} / ٨", colors.blue)
+                                    RingLegendRow("الصلاة على النبي ﷺ", "${ArabicTextGuard.toArabicDigits(salawatCount)} / ${ArabicTextGuard.toArabicDigits(prefs.dailySalawatGoal)}", colors.gold)
                                 }
                             }
 
-                            Text(
-                                text = displayFormulaText,
-                                style = dhikrReadingTextStyle(
-                                    useAmiri = preferences.useAmiriForAdhkar,
-                                    fontScale = preferences.fontScale
-                                ),
-                                color = colors.primaryText,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(vertical = 4.dp)
-                            )
+                            IosHairlineDivider(startIndent = 0.dp)
 
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column {
-                                    Text(
-                                        text = "${todayLog.salawatCount} من $salawatGoal",
-                                        style = MaterialTheme.typography.titleLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.accent
-                                    )
-                                    Text(
-                                        text = if (todayLog.salawatCount >= salawatGoal) "اكتمل هدفك اليومي المبارك ✓"
-                                        else "الهدف اليومي للصلاة على النبي ﷺ",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = colors.secondaryText
-                                    )
-                                }
-
-                                Box(
-                                    modifier = Modifier.size(62.dp),
-                                    contentAlignment = Alignment.Center
+                                Text("خريطة الالتزام (آخر ٩٠ يوماً)", style = MaterialTheme.typography.labelLarge, color = colors.secondaryText)
+                                TextButton(
+                                    onClick = { showRetroactiveSheet = true },
+                                    modifier = Modifier.testTag("retroactive_edit_btn")
                                 ) {
-                                    Canvas(modifier = Modifier.fillMaxSize()) {
-                                        val stroke = 6.dp.toPx()
-                                        drawArc(
-                                            color = colors.accent.copy(alpha = 0.16f),
-                                            startAngle = 0f,
-                                            sweepAngle = 360f,
-                                            useCenter = false,
-                                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                        )
-                                        drawArc(
-                                            color = colors.accent,
-                                            startAngle = -90f,
-                                            sweepAngle = animSalawatRing * 360f,
-                                            useCenter = false,
-                                            style = Stroke(width = stroke, cap = StrokeCap.Round)
-                                        )
-                                    }
-                                    Text(
-                                        text = "+١",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.accent
-                                    )
+                                    Icon(Icons.Rounded.History, contentDescription = null, modifier = Modifier.size(16.dp), tint = colors.accent)
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("تعديل أمس وقبل أمس", style = MaterialTheme.typography.labelMedium, color = colors.accent)
                                 }
                             }
+                            NinetyDayConsistencyGrid(logs = logs)
                         }
                     }
                 }
 
-                // 4. Apple Fitness Daily Rings Card (Calm, zero clutter)
+                // SMART CONTEXTUAL TIME CARD + AUTOMATIC GOLDEN FRIDAY CARD
                 item {
-                    AppleGroupedSection(title = "حلقات الإنجاز اليومي") {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(18.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(20.dp)
+                    if (isGoldenFriday) {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                            color = colors.cardBackground
                         ) {
-                            Box(
-                                modifier = Modifier.size(114.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                AppleFitnessRingsCanvas(
-                                    morningProgress = morningProgress,
-                                    eveningProgress = eveningProgress,
-                                    salawatProgress = salawatProgress,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                    Text(
-                                        text = "${todayLog.totalTasbihCount}",
-                                        style = MaterialTheme.typography.titleMedium,
-                                        fontWeight = FontWeight.Bold,
-                                        color = colors.primaryText
-                                    )
-                                    Text(
-                                        text = "ذكر",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = colors.secondaryText
-                                    )
-                                }
-                            }
-
                             Column(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(
+                                        Brush.linearGradient(
+                                            listOf(colors.gold.copy(alpha = 0.24f), colors.cardBackground)
+                                        )
+                                    )
+                                    .border(1.dp, colors.gold.copy(alpha = 0.4f), RoundedCornerShape(22.dp))
+                                    .padding(18.dp),
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
-                                RingLegendRow(
-                                    label = "الصلاة على النبي ﷺ",
-                                    value = "${todayLog.salawatCount} / $salawatGoal",
-                                    dotColor = colors.accent,
-                                    onClick = { onOpenCategory(DhikrCategory.SALAWAT) }
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null, tint = colors.gold)
+                                    Text("نور الجمعة وسننها المباركة", style = MaterialTheme.typography.titleMedium, color = colors.gold)
+                                }
+                                Text(
+                                    text = "الاغتسال والتطيّب والتبكير، قراءة سورة الكهف، تحرّي ساعة الاستجابة آخر العصر، والإكثار من الصلاة على النبي ﷺ.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = colors.primaryText
                                 )
-                                RingLegendRow(
-                                    label = "أذكار الصباح",
-                                    value = "$morningDone / $morningTotal",
-                                    dotColor = colors.ringMorning,
-                                    onClick = { onOpenCategory(DhikrCategory.MORNING) }
-                                )
-                                RingLegendRow(
-                                    label = "أذكار المساء",
-                                    value = "$eveningDone / $eveningTotal",
-                                    dotColor = colors.ringEvening,
-                                    onClick = { onOpenCategory(DhikrCategory.EVENING) }
-                                )
+                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                    Button(
+                                        onClick = { viewModel.jumpToSurah(18) },
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.gold),
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("friday_kahf_btn")
+                                    ) {
+                                        Text("قراءة سورة الكهف", color = Color.Black, fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = { viewModel.incrementSalawat(10) },
+                                        shape = RoundedCornerShape(12.dp)
+                                    ) {
+                                        Text("+١٠ صلوات ﷺ", color = colors.gold)
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        val (ctxTitle, ctxSub, targetCat) = when (hour) {
+                            in 4..11 -> Triple("ورد الصباح الآن", "حصّن يومك بأذكار الصباح المأثورة", AdhkarAndRuqyahSeed.CAT_MORNING)
+                            in 12..19 -> Triple("ورد المساء الآن", "اختم نهارك بالسكينة وأذكار المساء", AdhkarAndRuqyahSeed.CAT_EVENING)
+                            else -> Triple("أذكار النوم", "نم على طمأنينة وحفظ وذكر لله", AdhkarAndRuqyahSeed.CAT_SLEEP)
+                        }
+                        IosInsetGroupedCard {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { viewModel.jumpToAdhkarCategory(targetCat) }
+                                    .padding(16.dp)
+                                    .testTag("contextual_dhikr_card"),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                IosIconBadge(Icons.Rounded.AutoStories, colors.blue)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(ctxTitle, style = MaterialTheme.typography.titleMedium, color = colors.primaryText)
+                                    Text(ctxSub, style = MaterialTheme.typography.bodySmall, color = colors.secondaryText)
+                                }
+                                Text("ابدأ", style = MaterialTheme.typography.labelLarge, color = colors.accent)
                             }
                         }
                     }
                 }
 
-                // 5. Quick Shortcut to Full-Screen Tasbih Sheet
+                // ONE-TAP SALAWAT COUNTER CARD
                 item {
-                    Surface(
-                        shape = RoundedCornerShape(18.dp),
-                        color = colors.cardSurface,
-                        border = if (colors.isDark) BorderStroke(0.5.dp, colors.hairline) else null,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
-                            .clickable { onOpenTasbihSheet() }
-                            .testTag("open_tasbih_sheet_card")
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
+                    IosInsetGroupedCard(title = "الصلاة على النبي ﷺ") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    val willHitGoal = salawatCount + 1 == prefs.dailySalawatGoal
+                                    if (willHitGoal) TapticEngine.confirm(view) else TapticEngine.tick(view)
+                                    viewModel.incrementSalawat(1)
+                                }
+                                .padding(18.dp)
+                                .testTag("salawat_tap_card"),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column {
+                            Text(
+                                text = ArabicTextGuard.formatArabicDisplay(prefs.salawatFormula.textAr, showDiacritics),
+                                style = vocalizedArabicStyle(useAmiri, readingScale, baseSp = 19f, bold = true),
+                                color = colors.primaryText,
+                                textAlign = TextAlign.Center
+                            )
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
                                 Text(
-                                    text = "المسبحة الذكية باللمس الشامل",
-                                    style = MaterialTheme.typography.bodyLarge,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = colors.primaryText
+                                    text = ArabicTextGuard.toArabicDigits(salawatCount),
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    color = colors.gold
                                 )
                                 Text(
-                                    text = "سبّح باللمس في أي مكان على الشاشة دون النظر إليها",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = "  /  ${ArabicTextGuard.toArabicDigits(prefs.dailySalawatGoal)}",
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = colors.secondaryText
                                 )
                             }
-                            Icon(
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                contentDescription = null,
-                                tint = colors.tertiaryText
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+                            ) {
+                                SalawatFormula.entries.forEach { formula ->
+                                    val sel = formula == prefs.salawatFormula
+                                    Surface(
+                                        shape = CircleShape,
+                                        color = if (sel) colors.gold.copy(alpha = 0.22f) else colors.tertiaryBackground,
+                                        modifier = Modifier
+                                            .clip(CircleShape)
+                                            .clickable {
+                                                TapticEngine.segment(view)
+                                                viewModel.setSalawatFormula(formula)
+                                            }
+                                    ) {
+                                        Text(
+                                            text = formula.titleAr,
+                                            style = MaterialTheme.typography.labelMedium,
+                                            color = if (sel) colors.gold else colors.secondaryText,
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                text = "المس البطاقة في أي مكان للعدّ (+١)",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = colors.secondaryText
                             )
                         }
                     }
                 }
 
-                item { Spacer(Modifier.height(16.dp)) }
+                // DAILY RENEWED KHAWATER CARD ("خواطر إيمانية وقرآنية")
+                dailyKhawater?.let { khawater ->
+                    item {
+                        IosInsetGroupedCard(title = "خواطر إيمانية وقرآنية • خاطرة اليوم") {
+                            Column(
+                                modifier = Modifier.padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "✦ ${khawater.titleAr}",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = colors.gold
+                                    )
+                                    TextButton(
+                                        onClick = { viewModel.jumpToKhawater() },
+                                        modifier = Modifier.testTag("browse_all_khawater_btn")
+                                    ) {
+                                        Text("تصفح كل الخواطر", color = colors.accent, fontWeight = FontWeight.SemiBold)
+                                    }
+                                }
+                                if (khawater.quoteAr.isNotBlank()) {
+                                    Text(
+                                        text = ArabicTextGuard.formatArabicDisplay(khawater.quoteAr, showDiacritics),
+                                        style = vocalizedArabicStyle(useAmiri, readingScale, baseSp = 20f, bold = true),
+                                        color = colors.accent
+                                    )
+                                }
+                                Text(
+                                    text = ArabicTextGuard.formatArabicDisplay(khawater.bodyAr, showDiacritics),
+                                    style = vocalizedArabicStyle(useAmiri, readingScale, baseSp = 19f, bold = false),
+                                    color = colors.primaryText
+                                )
+                                Text(
+                                    text = "— ${khawater.sourceAr}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.gold
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Button(
+                                        onClick = { viewModel.playKhawaterAudio(khawater) },
+                                        shape = RoundedCornerShape(12.dp),
+                                        colors = ButtonDefaults.buttonColors(containerColor = colors.accent),
+                                        modifier = Modifier.testTag("today_khawater_listen_btn")
+                                    ) {
+                                        Text("استماع", fontWeight = FontWeight.Bold)
+                                    }
+                                    OutlinedButton(
+                                        onClick = {
+                                            val shareBody = if (khawater.quoteAr.isNotBlank()) {
+                                                "${khawater.quoteAr}\n\n${khawater.bodyAr}"
+                                            } else {
+                                                khawater.bodyAr
+                                            }
+                                            viewModel.openShareStudio(
+                                                ShareCardPayload(khawater.titleAr, shareBody, khawater.sourceAr)
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier.testTag("today_khawater_share_btn")
+                                    ) {
+                                        Text("مشاركة كبطاقة أنيقة", color = colors.primaryText)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // DAILY VERSE & DAILY AUTHENTIC HADITH WITH SHARE STUDIO
+                item {
+                    DailyWisdomCard(
+                        title = dailyVerse.titleAr,
+                        body = dailyVerse.bodyAr,
+                        source = dailyVerse.sourceAr,
+                        benefit = dailyVerse.benefitAr,
+                        accent = colors.green,
+                        onShare = {
+                            viewModel.openShareStudio(
+                                ShareCardPayload(dailyVerse.titleAr, dailyVerse.bodyAr, dailyVerse.sourceAr)
+                            )
+                        }
+                    )
+                }
+
+                item {
+                    DailyWisdomCard(
+                        title = dailyHadith.titleAr,
+                        body = dailyHadith.bodyAr,
+                        source = dailyHadith.sourceAr,
+                        benefit = dailyHadith.benefitAr,
+                        accent = colors.blue,
+                        onShare = {
+                            viewModel.openShareStudio(
+                                ShareCardPayload(dailyHadith.titleAr, dailyHadith.bodyAr, dailyHadith.sourceAr)
+                            )
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    // Adaptive Modes Bottom Sheet
+    if (showAdaptiveSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAdaptiveSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = colors.cardBackground
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("أوضاع القراءة والتيسير", style = MaterialTheme.typography.titleLarge, color = colors.primaryText)
+                AdaptiveMode.entries.forEach { mode ->
+                    val selected = prefs.adaptiveMode == mode
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(16.dp))
+                            .clickable {
+                                TapticEngine.confirm(view)
+                                viewModel.setAdaptiveMode(mode)
+                                showAdaptiveSheet = false
+                            }
+                            .testTag("adaptive_opt_${mode.key}"),
+                        shape = RoundedCornerShape(16.dp),
+                        color = if (selected) colors.accent.copy(alpha = 0.16f) else colors.tertiaryBackground
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(mode.labelAr, style = MaterialTheme.typography.titleMedium, color = colors.primaryText)
+                                Text(mode.subtitleAr, style = MaterialTheme.typography.bodySmall, color = colors.secondaryText)
+                            }
+                            if (selected) {
+                                Icon(Icons.Rounded.CheckCircle, contentDescription = "مفعّل", tint = colors.accent)
+                            }
+                        }
+                    }
+                }
+                Spacer(Modifier.height(10.dp))
+            }
+        }
+    }
+
+    // Retroactive Yesterday & Day-Before Log Editor Sheet
+    if (showRetroactiveSheet) {
+        val yesterdayIso = remember { LocalDate.now().minusDays(1).toString() }
+        val dayBeforeIso = remember { LocalDate.now().minusDays(2).toString() }
+        var pickedOffset by remember { mutableIntStateOf(1) }
+        val targetIso = if (pickedOffset == 1) yesterdayIso else dayBeforeIso
+        val existing = logs.firstOrNull { it.dateIso == targetIso }
+        var qPages by remember(targetIso) { mutableIntStateOf(existing?.quranPagesRead ?: 0) }
+        var aDone by remember(targetIso) { mutableIntStateOf(existing?.adhkarCompleted ?: 0) }
+        var sCount by remember(targetIso) { mutableIntStateOf(existing?.salawatCount ?: 0) }
+
+        ModalBottomSheet(
+            onDismissRequest = { showRetroactiveSheet = false },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+            containerColor = colors.cardBackground
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp).navigationBarsPadding(),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                Text("تسجيل المهام بأثر رجعي", style = MaterialTheme.typography.titleLarge, color = colors.primaryText)
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { pickedOffset = 1 },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (pickedOffset == 1) colors.accent.copy(alpha = 0.16f) else Color.Transparent
+                        )
+                    ) { Text("أمس ($yesterdayIso)", color = colors.primaryText) }
+                    OutlinedButton(
+                        onClick = { pickedOffset = 2 },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = if (pickedOffset == 2) colors.accent.copy(alpha = 0.16f) else Color.Transparent
+                        )
+                    ) { Text("قبل أمس ($dayBeforeIso)", color = colors.primaryText) }
+                }
+
+                StepperRow("صفحات القرآن", qPages, onDec = { qPages = (qPages - 1).coerceAtLeast(0) }, onInc = { qPages += 1 })
+                StepperRow("أذكار منجزة", aDone, onDec = { aDone = (aDone - 1).coerceAtLeast(0) }, onInc = { aDone += 1 })
+                StepperRow("الصلاة على النبي ﷺ", sCount, onDec = { sCount = (sCount - 10).coerceAtLeast(0) }, onInc = { sCount += 10 })
+
+                Button(
+                    onClick = {
+                        viewModel.updateRetroactiveDay(targetIso, qPages, aDone, sCount)
+                        showRetroactiveSheet = false
+                    },
+                    modifier = Modifier.fillMaxWidth().height(50.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text("حفظ التعديل", fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.height(8.dp))
             }
         }
     }
 }
 
 @Composable
-private fun RingLegendRow(
-    label: String,
-    value: String,
-    dotColor: Color,
+private fun SeniorsSimpleDashboard(
+    nextPrayerLabel: String,
+    onOpenSurah: (Int) -> Unit,
+    onOpenQuran: () -> Unit,
+    onOpenAdhkar: () -> Unit,
+    onOpenPrayer: () -> Unit,
+    onExitSeniors: () -> Unit
+) {
+    val colors = LocalDhikrColors.current
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        // 4 Giant Accessible Cards
+        SeniorsGiantCard("المصحف الشريف", "اضغط لقراءة القرآن الكريم بخط كبير وواضح", Icons.Rounded.MenuBook, colors.green, onOpenQuran)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(18 to "الكهف", 36 to "يس", 67 to "الملك").forEach { (num, name) ->
+                Button(
+                    onClick = { onOpenSurah(num) },
+                    modifier = Modifier.weight(1f).height(52.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.cardBackground)
+                ) {
+                    Text("سورة $name", color = colors.primaryText, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        SeniorsGiantCard("الأذكار اليومية", "أذكار الصباح والمساء والنوم بخط مريح", Icons.Rounded.AutoStories, colors.blue, onOpenAdhkar)
+        SeniorsGiantCard("مواقيت الصلاة", "القادمة: $nextPrayerLabel", Icons.Rounded.Mosque, colors.gold, onOpenPrayer)
+        SeniorsGiantCard("اتجاه القبلة", "بوصلة واضحة لتحديد اتجاه الكعبة المشرفة", Icons.Rounded.Explore, colors.purple, onOpenPrayer)
+
+        OutlinedButton(
+            onClick = onExitSeniors,
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Text("العودة إلى الوضع القياسي", color = colors.accent)
+        }
+    }
+}
+
+@Composable
+private fun SeniorsGiantCard(
+    title: String,
+    subtitle: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
     onClick: () -> Unit
 ) {
     val colors = LocalDhikrColors.current
-    Row(
+    Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(22.dp))
             .clickable(onClick = onClick)
-            .padding(vertical = 2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
+            .semantics { contentDescription = "$title، $subtitle" },
+        shape = RoundedCornerShape(22.dp),
+        color = colors.cardBackground
     ) {
         Row(
+            modifier = Modifier.fillMaxWidth().padding(20.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             Box(
-                modifier = Modifier
-                    .size(9.dp)
-                    .clip(CircleShape)
-                    .background(dotColor)
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.secondaryText
-            )
+                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(16.dp)).background(tint),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+            }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(title, style = MaterialTheme.typography.titleLarge, color = colors.primaryText)
+                Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = colors.secondaryText)
+            }
         }
-        Text(
-            text = value,
-            style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.SemiBold,
-            color = colors.primaryText
-        )
+    }
+}
+
+@Composable
+private fun HaidNifasContextualCard(
+    totalMissed: Int,
+    completed: Int,
+    onAddMissed: () -> Unit,
+    onSubMissed: () -> Unit,
+    onAddCompleted: () -> Unit,
+    onOpenMorningAdhkar: () -> Unit,
+    onOpenQuran: () -> Unit
+) {
+    val colors = LocalDhikrColors.current
+    val remaining = (totalMissed - completed).coerceAtLeast(0)
+    IosInsetGroupedCard(title = "وضع العذر الشرعي • الطاعات المشروعة والقضاء") {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text(
+                text = "تم إيقاف تنبيهات الصلاة وتجميد سلاسل الإنجاز دون تصفير، وإخفاء أذكار دبر الصلوات. يمكنك المداومة على أذكار الصباح والمساء والنوم والدعاء والصدقة والتفسير وقراءة القرآن من شاشة الهاتف دون مس المصحف الورقي.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.primaryText
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onOpenMorningAdhkar, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = colors.purple)) {
+                    Text("أذكارك المشروعة")
+                }
+                OutlinedButton(onClick = onOpenQuran, shape = RoundedCornerShape(12.dp)) {
+                    Text("قراءة وتفسير", color = colors.primaryText)
+                }
+            }
+            IosHairlineDivider(startIndent = 0.dp)
+            Text("متتبع قضاء صيام رمضان (القضاء للصيام لا للصلاة)", style = MaterialTheme.typography.titleMedium, color = colors.gold)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("أيام الإفطار: ${ArabicTextGuard.toArabicDigits(totalMissed)} • المتبقي للقضاء: ${ArabicTextGuard.toArabicDigits(remaining)}", style = MaterialTheme.typography.bodyMedium, color = colors.primaryText)
+                Row {
+                    IconButton(onClick = onSubMissed) { Icon(Icons.Rounded.Remove, contentDescription = "إنقاص", tint = colors.secondaryText) }
+                    IconButton(onClick = onAddMissed) { Icon(Icons.Rounded.Add, contentDescription = "إضافة يوم", tint = colors.gold) }
+                }
+            }
+            if (remaining > 0) {
+                Button(
+                    onClick = onAddCompleted,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.green)
+                ) {
+                    Text("سجّلت قضاء يوم واحد (+١)", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TravelerFiqhCard(cityName: String, onChangeCity: () -> Unit) {
+    val colors = LocalDhikrColors.current
+    IosInsetGroupedCard(title = "وضع السفر • فقه القصر والجمع") {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("• مسافة السفر: نحو ٨٠–٨٣ كم أو ما يُعدّ سفراً في العرف.", style = MaterialTheme.typography.bodyMedium, color = colors.primaryText)
+            Text("• القصر: تُقصر الصلاة الرباعية (الظهر، العصر، العشاء) ركعتين، وتبقى الفجر ركعتين والمغرب ثلاثاً.", style = MaterialTheme.typography.bodyMedium, color = colors.primaryText)
+            Text("• الجمع: يجوز جمع التقديم أو التأخير بين (الظهر والعصر) وبين (المغرب والعشاء).", style = MaterialTheme.typography.bodyMedium, color = colors.primaryText)
+            Text("• تنبيه مهم: يجب الإتمام (٤ ركعات) عند الصلاة خلف إمام مقيم.", style = MaterialTheme.typography.bodyMedium, color = colors.gold)
+            Button(
+                onClick = onChangeCity,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.blue)
+            ) {
+                Text("تحديث مواقيت الوجهة (الحالية: $cityName)")
+            }
+        }
+    }
+}
+
+@Composable
+private fun SunnahTimeChip(label: String, time: String) {
+    val colors = LocalDhikrColors.current
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(label, style = MaterialTheme.typography.labelSmall, color = colors.secondaryText)
+        Text(time, style = MaterialTheme.typography.labelLarge, color = colors.primaryText)
+    }
+}
+
+@Composable
+private fun RingLegendRow(label: String, value: String, color: Color) {
+    val colors = LocalDhikrColors.current
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Box(modifier = Modifier.size(10.dp).clip(CircleShape).background(color))
+        Text(label, style = MaterialTheme.typography.bodySmall, color = colors.secondaryText, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.labelLarge, color = colors.primaryText)
+    }
+}
+
+@Composable
+private fun DailyWisdomCard(
+    title: String,
+    body: String,
+    source: String,
+    benefit: String,
+    accent: Color,
+    onShare: () -> Unit
+) {
+    val colors = LocalDhikrColors.current
+    val scale = LocalReadingScale.current
+    val useAmiri = LocalUseAmiri.current
+    IosInsetGroupedCard {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(title, style = MaterialTheme.typography.labelLarge, color = accent)
+                IconButton(onClick = onShare, modifier = Modifier.size(36.dp)) {
+                    Icon(Icons.Rounded.Share, contentDescription = "مشاركة كبطاقة فخمة", tint = colors.secondaryText, modifier = Modifier.size(18.dp))
+                }
+            }
+            Text(
+                text = body,
+                style = vocalizedArabicStyle(useAmiri, scale, baseSp = 20f, bold = false),
+                color = colors.primaryText
+            )
+            Text(benefit, style = MaterialTheme.typography.bodySmall, color = colors.secondaryText)
+            Text("— $source", style = MaterialTheme.typography.labelSmall, color = accent)
+        }
+    }
+}
+
+@Composable
+private fun StepperRow(label: String, value: Int, onDec: () -> Unit, onInc: () -> Unit) {
+    val colors = LocalDhikrColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, style = MaterialTheme.typography.bodyLarge, color = colors.primaryText)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            IconButton(onClick = onDec) { Icon(Icons.Rounded.Remove, contentDescription = "إنقاص", tint = colors.secondaryText) }
+            Text(ArabicTextGuard.toArabicDigits(value), style = MaterialTheme.typography.titleMedium, color = colors.accent)
+            IconButton(onClick = onInc) { Icon(Icons.Rounded.Add, contentDescription = "زيادة", tint = colors.accent) }
+        }
     }
 }

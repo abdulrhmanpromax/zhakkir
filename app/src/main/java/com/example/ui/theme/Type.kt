@@ -1,10 +1,13 @@
 package com.example.ui.theme
 
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.example.R
 
@@ -15,106 +18,157 @@ val IbmPlexArabicFamily = FontFamily(
     Font(R.font.ibm_plex_sans_arabic, FontWeight.Bold)
 )
 
-val AmiriArabicFamily = FontFamily(
+val AmiriReadingFamily = FontFamily(
     Font(R.font.amiri, FontWeight.Normal),
     Font(R.font.amiri, FontWeight.Bold)
 )
 
-private val ARABIC_DIACRITICS_REGEX = Regex("[\\u064B-\\u065F\\u0670\\u06D6-\\u06ED]")
+/**
+ * Strict Arabic Diacritic Protection Rules:
+ * - Zero letterSpacing on connected Arabic text.
+ * - PlatformTextStyle(includeFontPadding = true) to prevent Tashkeel clipping.
+ * - LineHeightStyle(Proportional, Trim.None) with generous 1.85em-2.0em lineHeight.
+ */
+@Suppress("DEPRECATION")
+val ArabicSafePlatformStyle = PlatformTextStyle(includeFontPadding = true)
 
-fun String.formatWithDiacriticsPreference(showDiacritics: Boolean): String {
-    return if (showDiacritics) this else this.replace(ARABIC_DIACRITICS_REGEX, "")
-}
+val ArabicSafeLineHeightStyle = LineHeightStyle(
+    alignment = LineHeightStyle.Alignment.Proportional,
+    trim = LineHeightStyle.Trim.None
+)
 
-fun buildDhikrTypography(scale: Float = 1.0f): Typography {
-    val s = scale.coerceIn(0.85f, 1.40f)
+fun buildAppleTypography(scale: Float): Typography {
+    val s = scale.coerceIn(0.85f, 2.0f)
     return Typography(
+        // Large Title: 34.sp
         displaySmall = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Bold,
-            fontSize = (32 * s).sp,
-            lineHeight = (40 * s).sp
+            fontSize = (34f * s).sp,
+            lineHeight = 1.35.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
-        headlineLarge = TextStyle(
-            fontFamily = IbmPlexArabicFamily,
-            fontWeight = FontWeight.Bold,
-            fontSize = (26 * s).sp,
-            lineHeight = (34 * s).sp
-        ),
+        // Title 1: 28.sp
         headlineMedium = TextStyle(
             fontFamily = IbmPlexArabicFamily,
-            fontWeight = FontWeight.SemiBold,
-            fontSize = (22 * s).sp,
-            lineHeight = (30 * s).sp
+            fontWeight = FontWeight.Bold,
+            fontSize = (28f * s).sp,
+            lineHeight = 1.4.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
+        // Title 2: 22.sp
         titleLarge = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (19 * s).sp,
-            lineHeight = (27 * s).sp
+            fontSize = (22f * s).sp,
+            lineHeight = 1.45.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
+        // Headline / Card Title: 17.sp bold
         titleMedium = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (16 * s).sp,
-            lineHeight = (23 * s).sp
+            fontSize = (17f * s).sp,
+            lineHeight = 1.55.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
-        titleSmall = TextStyle(
-            fontFamily = IbmPlexArabicFamily,
-            fontWeight = FontWeight.Medium,
-            fontSize = (14 * s).sp,
-            lineHeight = (20 * s).sp
-        ),
+        // Body: 17.sp
         bodyLarge = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = (16 * s).sp,
-            lineHeight = (26 * s).sp
+            fontSize = (17f * s).sp,
+            lineHeight = 1.65.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
+        // Subheadline: 14.sp
         bodyMedium = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = (14 * s).sp,
-            lineHeight = (22 * s).sp
+            fontSize = (14f * s).sp,
+            lineHeight = 1.6.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
+        // Footnote: 12.sp
         bodySmall = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Normal,
-            fontSize = (12.5f * s).sp,
-            lineHeight = (19 * s).sp
+            fontSize = (12f * s).sp,
+            lineHeight = 1.55.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
         labelLarge = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.SemiBold,
-            fontSize = (14 * s).sp,
-            lineHeight = (20 * s).sp
+            fontSize = (14f * s).sp,
+            lineHeight = 1.45.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
         labelMedium = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = (12 * s).sp,
-            lineHeight = (16 * s).sp
+            fontSize = (12f * s).sp,
+            lineHeight = 1.4.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         ),
         labelSmall = TextStyle(
             fontFamily = IbmPlexArabicFamily,
             fontWeight = FontWeight.Medium,
-            fontSize = (11 * s).sp,
-            lineHeight = (15 * s).sp
+            fontSize = (11f * s).sp,
+            lineHeight = 1.35.em,
+            platformStyle = ArabicSafePlatformStyle,
+            lineHeightStyle = ArabicSafeLineHeightStyle
         )
     )
 }
 
 /**
- * Reading text style with strict 1.9x line-height so Arabic tashkeel/diacritics never collide.
+ * Dedicated vocalized reading style for Quran, Adhkar, Hadith, and Mutoon:
+ * 1.92.em lineHeight + includeFontPadding = true + Trim.None + zero letterSpacing.
  */
-fun dhikrReadingTextStyle(useAmiri: Boolean, fontScale: Float): TextStyle {
-    val s = fontScale.coerceIn(0.85f, 1.40f)
-    val fontSize = if (useAmiri) (23f * s) else (19.5f * s)
-    val lineHeight = fontSize * 1.9f
+fun vocalizedArabicStyle(
+    useAmiri: Boolean,
+    scale: Float,
+    baseSp: Float = 21f,
+    bold: Boolean = false
+): TextStyle {
     return TextStyle(
-        fontFamily = if (useAmiri) AmiriArabicFamily else IbmPlexArabicFamily,
-        fontWeight = FontWeight.Normal,
-        fontSize = fontSize.sp,
-        lineHeight = lineHeight.sp
+        fontFamily = if (useAmiri) AmiriReadingFamily else IbmPlexArabicFamily,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        fontSize = (baseSp * scale.coerceIn(0.80f, 2.0f)).sp,
+        lineHeight = 1.92.em,
+        platformStyle = ArabicSafePlatformStyle,
+        lineHeightStyle = ArabicSafeLineHeightStyle
     )
 }
+
+/**
+ * Continuous Mushaf Reader style:
+ * - 2.12.em lineHeight so Uthmani diacritics (Tashkeel) and superscript signs never collide across lines.
+ * - PlatformTextStyle(includeFontPadding = true) + LineHeightStyle.Trim.None.
+ * - TextAlign.Justify for authentic side-to-side Mushaf page alignment.
+ */
+fun mushafContinuousStyle(
+    useAmiri: Boolean = true,
+    scale: Float = 1.0f,
+    baseSp: Float = 24f
+): TextStyle {
+    return TextStyle(
+        fontFamily = if (useAmiri) AmiriReadingFamily else IbmPlexArabicFamily,
+        fontWeight = FontWeight.Normal,
+        fontSize = (baseSp * scale.coerceIn(0.80f, 2.0f)).sp,
+        lineHeight = 2.12.em,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Justify,
+        platformStyle = ArabicSafePlatformStyle,
+        lineHeightStyle = ArabicSafeLineHeightStyle
+    )
+}
+

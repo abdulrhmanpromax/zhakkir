@@ -1,21 +1,24 @@
 package com.example.ui.components
 
+import android.app.ActivityManager
+import android.content.Context
+import android.graphics.Color as AndroidColor
+import android.os.Build
+import android.view.HapticFeedbackConstants
+import android.view.View
+import android.webkit.WebView
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -26,41 +29,41 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.NotificationsActive
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.MenuBook
+import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.WbSunny
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,175 +74,195 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.example.data.db.DailyLogEntity
+import com.example.domain.model.MainTab
+import com.example.domain.model.ShareCardPayload
+import com.example.engine.ShareCardEngine
+import com.example.engine.ShareCardStyle
 import com.example.ui.theme.LocalDhikrColors
-import com.example.ui.viewmodel.DynamicIslandMessage
-import kotlinx.coroutines.delay
+import java.time.LocalDate
 
 /**
- * Collapsing iOS 18 Frosted Glass Top Bar that appears smoothly as the user scrolls past the Large Title.
+ * Taptic Engine simulation strictly via LocalView.current.performHapticFeedback()
+ * without requiring android.permission.VIBRATE.
+ */
+object TapticEngine {
+    fun tick(view: View) {
+        view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+    }
+
+    fun confirm(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.CONFIRM
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        view.performHapticFeedback(code)
+    }
+
+    fun segment(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackConstants.SEGMENT_TICK
+        } else {
+            HapticFeedbackConstants.CLOCK_TICK
+        }
+        view.performHapticFeedback(code)
+    }
+
+    fun reject(view: View) {
+        val code = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            HapticFeedbackConstants.REJECT
+        } else {
+            HapticFeedbackConstants.LONG_PRESS
+        }
+        view.performHapticFeedback(code)
+    }
+}
+
+/**
+ * Solid, Fixed, 60fps Apple iOS 18 Top Bar (Zero Blur, Zero Overlap):
+ * - Takes a 100% solid, pure background color (#000000 in OLED dark mode, #F2F2F7 in light mode).
+ * - Uses statusBarsPadding() and a clean 0.5.dp bottom divider.
+ * - Uses a non-overlapping Row(Arrangement.SpaceBetween) so the title and trailingAction
+ *   never collide or overlap.
  */
 @Composable
 fun IosCollapsingTopBar(
     title: String,
-    listState: LazyListState,
-    trailingAction: (@Composable RowScope.() -> Unit)? = null
+    collapsed: Boolean,
+    backgroundColor: Color? = null,
+    titleColor: Color? = null,
+    trailingAction: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalDhikrColors.current
-    val isCollapsed by remember {
-        derivedStateOf {
-            listState.firstVisibleItemIndex > 0 || listState.firstVisibleItemScrollOffset > 70
-        }
-    }
-    AnimatedVisibility(
-        visible = isCollapsed,
-        enter = fadeIn(tween(180)) + expandVertically(),
-        exit = fadeOut(tween(150)) + shrinkVertically()
+    val barBg = backgroundColor ?: colors.background
+    val textCol = titleColor ?: colors.primaryText
+    val titleAlpha by animateFloatAsState(
+        targetValue = if (collapsed) 1f else 0.92f,
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "topBarTitleAlpha"
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(barBg)
+            .statusBarsPadding()
     ) {
-        Column(
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(colors.cardSurface.copy(alpha = 0.92f))
+                .height(52.dp)
+                .padding(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Spacer(Modifier.width(48.dp))
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(
-                    modifier = Modifier.widthIn(min = 48.dp),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    trailingAction?.invoke(this)
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = textCol.copy(alpha = titleAlpha),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            if (trailingAction != null) {
+                Spacer(modifier = Modifier.width(8.dp))
+                Box(contentAlignment = Alignment.CenterEnd) {
+                    trailingAction()
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = colors.hairline)
         }
+        HorizontalDivider(
+            thickness = 0.5.dp,
+            color = colors.separator
+        )
     }
 }
 
 /**
- * Dynamic Island Toast Banner sliding smoothly from top of screen.
+ * Apple iOS 18 Segmented Control with smooth Spring animation & Taptic segment feedback.
  */
 @Composable
-fun DynamicIslandToastHost(
-    message: DynamicIslandMessage?,
-    onDismiss: () -> Unit,
+fun IosSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDhikrColors.current
-    LaunchedEffect(message?.id) {
-        if (message != null) {
-            delay(if (message.isNotificationPreview) 3600L else 2300L)
-            onDismiss()
-        }
-    }
+    val view = LocalView.current
+    val safeIndex = selectedIndex.coerceIn(0, (options.size - 1).coerceAtLeast(0))
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .statusBarsPadding()
-            .padding(top = 8.dp, start = 16.dp, end = 16.dp),
-        contentAlignment = Alignment.TopCenter
+            .height(40.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (colors.isDark) Color(0xFF1C1C1E) else Color(0xFFE3E3E8))
+            .padding(3.dp)
     ) {
-        AnimatedVisibility(
-            visible = message != null,
-            enter = slideInVertically(
-                initialOffsetY = { -it - 40 },
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                    stiffness = Spring.StiffnessMediumLow
-                )
-            ) + fadeIn(),
-            exit = slideOutVertically(
-                targetOffsetY = { -it - 40 },
-                animationSpec = tween(200)
-            ) + fadeOut()
-        ) {
-            message?.let { msg ->
-                Surface(
-                    shape = RoundedCornerShape(28.dp),
-                    color = Color(0xFF141416),
-                    border = BorderStroke(0.7.dp, Color(0x33FFFFFF)),
-                    shadowElevation = 12.dp,
+        val segWidth = maxWidth / options.size.coerceAtLeast(1)
+        val indicatorOffset by animateDpAsState(
+            targetValue = segWidth * safeIndex,
+            animationSpec = spring(dampingRatio = 0.82f, stiffness = Spring.StiffnessMedium),
+            label = "segOffset"
+        )
+
+        Box(
+            modifier = Modifier
+                .offset(x = indicatorOffset)
+                .width(segWidth)
+                .fillMaxHeight()
+                .shadow(if (colors.isDark) 0.dp else 2.dp, RoundedCornerShape(9.dp))
+                .clip(RoundedCornerShape(9.dp))
+                .background(if (colors.isDark) Color(0xFF3A3A3C) else Color.White)
+        )
+
+        Row(modifier = Modifier.fillMaxSize()) {
+            options.forEachIndexed { idx, label ->
+                Box(
                     modifier = Modifier
-                        .widthIn(max = 460.dp)
-                        .clickable { onDismiss() }
-                        .testTag("dynamic_island_toast")
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(colors.accent.copy(alpha = 0.2f)),
-                            contentAlignment = Alignment.Center
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(9.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab
                         ) {
-                            Icon(
-                                imageVector = if (msg.isNotificationPreview) {
-                                    Icons.Rounded.NotificationsActive
-                                } else {
-                                    Icons.Rounded.CheckCircle
-                                },
-                                contentDescription = null,
-                                tint = colors.accent,
-                                modifier = Modifier.size(19.dp)
-                            )
-                        }
-                        Column(modifier = Modifier.weight(1f, fill = false)) {
-                            if (msg.isNotificationPreview) {
-                                Text(
-                                    text = "معاينة إشعار ذَكِّر • الآن",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = colors.accent
-                                )
-                            }
-                            Text(
-                                text = msg.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            if (!msg.subtitle.isNullOrBlank()) {
-                                Text(
-                                    text = msg.subtitle,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFB0B0B8),
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis
-                                )
+                            if (idx != safeIndex) {
+                                TapticEngine.segment(view)
+                                onSelect(idx)
                             }
                         }
-                    }
+                        .testTag("segment_$idx"),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = if (idx == safeIndex) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (idx == safeIndex) colors.primaryText else colors.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -247,45 +270,44 @@ fun DynamicIslandToastHost(
 }
 
 /**
- * Custom iOS 18 oval toggle switch with spring animation and crisp white thumb.
+ * Apple iOS 18 Oval Spring Switch.
  */
 @Composable
 fun IosSwitch(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val colors = LocalDhikrColors.current
-    val haptic = LocalHapticFeedback.current
-    val trackColor by animateColorAsState(
-        targetValue = if (checked) colors.accent else {
-            if (colors.isDark) Color(0xFF39393D) else Color(0xFFE5E5EA)
-        },
-        animationSpec = tween(180),
-        label = "ios_switch_track"
-    )
-    // In RTL layout, start is right and end is left; offset smoothly
+    val view = LocalView.current
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 2.dp,
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioNoBouncy,
-            stiffness = Spring.StiffnessMedium
-        ),
-        label = "ios_switch_thumb"
+        targetValue = if (checked) 20.dp else 0.dp,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMedium),
+        label = "iosSwitch"
     )
+    val trackColor = when {
+        !enabled -> colors.tertiaryBackground.copy(alpha = 0.5f)
+        checked -> colors.green
+        colors.isDark -> Color(0xFF39393D)
+        else -> Color(0xFFE9E9EA)
+    }
 
     Box(
         modifier = modifier
             .size(width = 51.dp, height = 31.dp)
-            .clip(RoundedCornerShape(16.dp))
+            .clip(CircleShape)
             .background(trackColor)
             .clickable(
+                enabled = enabled,
                 interactionSource = remember { MutableInteractionSource() },
-                indication = null
+                indication = null,
+                role = Role.Switch
             ) {
-                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                TapticEngine.tick(view)
                 onCheckedChange(!checked)
-            },
+            }
+            .padding(2.dp),
         contentAlignment = Alignment.CenterStart
     ) {
         Box(
@@ -300,7 +322,7 @@ fun IosSwitch(
 }
 
 /**
- * Custom iOS 18 slider with slim track and soft-shadow white circular thumb.
+ * Apple iOS 18 Slider with white shadowed circular thumb.
  */
 @Composable
 fun IosSlider(
@@ -317,26 +339,23 @@ fun IosSlider(
     BoxWithConstraints(
         modifier = modifier
             .fillMaxWidth()
-            .height(36.dp),
+            .height(38.dp),
         contentAlignment = Alignment.Center
     ) {
         val widthPx = constraints.maxWidth.toFloat().coerceAtLeast(1f)
-        val thumbSize = 26.dp
+        val thumbSize = 27.dp
         val maxThumbOffset = (maxWidth - thumbSize).coerceAtLeast(0.dp)
 
         val updateFromX: (Float) -> Unit = { rawX ->
             val norm = (rawX / widthPx).coerceIn(0f, 1f)
-            val logicalFraction = if (isRtl) (1f - norm) else norm
-            val newValue = valueRange.start + logicalFraction * span
-            onValueChange(newValue.coerceIn(valueRange.start, valueRange.endInclusive))
+            val logical = if (isRtl) (1f - norm) else norm
+            onValueChange((valueRange.start + logical * span).coerceIn(valueRange.start, valueRange.endInclusive))
         }
 
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(valueRange, isRtl) {
-                    detectTapGestures { offset -> updateFromX(offset.x) }
-                }
+                .pointerInput(valueRange, isRtl) { detectTapGestures { updateFromX(it.x) } }
                 .pointerInput(valueRange, isRtl) {
                     detectHorizontalDragGestures { change, _ ->
                         change.consume()
@@ -345,23 +364,20 @@ fun IosSlider(
                 },
             contentAlignment = Alignment.CenterStart
         ) {
-            // Unfilled track
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
                     .background(if (colors.isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6))
             )
-            // Filled track
             Box(
                 modifier = Modifier
                     .fillMaxWidth(fraction)
-                    .height(5.dp)
-                    .clip(RoundedCornerShape(3.dp))
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
                     .background(colors.accent)
             )
-            // White circular thumb with iOS drop shadow
             Box(
                 modifier = Modifier
                     .offset(x = maxThumbOffset * fraction)
@@ -374,8 +390,11 @@ fun IosSlider(
     }
 }
 
+/**
+ * Apple iOS 18 Inset Grouped Card (18.dp radius).
+ */
 @Composable
-fun AppleGroupedSection(
+fun IosInsetGroupedCard(
     title: String? = null,
     footer: String? = null,
     modifier: Modifier = Modifier,
@@ -387,240 +406,137 @@ fun AppleGroupedSection(
             Text(
                 text = title,
                 style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Medium,
                 color = colors.secondaryText,
                 modifier = Modifier.padding(start = 16.dp, bottom = 7.dp)
             )
         }
         Surface(
+            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
-            color = colors.cardSurface,
-            border = if (colors.isDark) BorderStroke(0.5.dp, colors.hairline) else null,
-            shadowElevation = if (colors.isDark) 0.dp else 1.dp,
-            modifier = Modifier.fillMaxWidth()
+            color = colors.cardBackground,
+            border = androidx.compose.foundation.BorderStroke(
+                width = 0.6.dp,
+                color = if (colors.isDark) Color(0xFF242428) else colors.separator
+            ),
+            tonalElevation = 0.dp,
+            shadowElevation = if (colors.isDark) 0.dp else 1.dp
         ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                content()
-            }
+            Column(modifier = Modifier.fillMaxWidth(), content = content)
         }
         if (!footer.isNullOrBlank()) {
             Text(
                 text = footer,
                 style = MaterialTheme.typography.bodySmall,
-                color = colors.tertiaryText,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 7.dp)
+                color = colors.secondaryText,
+                modifier = Modifier.padding(start = 16.dp, top = 6.dp, end = 12.dp)
             )
         }
     }
 }
 
 @Composable
-fun AppleHairlineDivider(indentStart: Dp = 16.dp) {
+fun IosHairlineDivider(startIndent: Dp = 16.dp) {
     val colors = LocalDhikrColors.current
     HorizontalDivider(
-        modifier = Modifier.padding(start = indentStart),
+        modifier = Modifier.padding(start = startIndent),
         thickness = 0.5.dp,
-        color = colors.hairline
+        color = colors.separator
     )
 }
 
 @Composable
-fun AppleIconBadge(
+fun IosIconBadge(
     icon: ImageVector,
     tint: Color,
-    backgroundColor: Color = tint.copy(alpha = 0.16f),
-    size: Dp = 32.dp
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
-            .size(size)
+        modifier = modifier
+            .size(30.dp)
             .clip(RoundedCornerShape(8.dp))
-            .background(backgroundColor),
+            .background(tint),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = tint,
-            modifier = Modifier.size(size * 0.58f)
+            tint = Color.White,
+            modifier = Modifier.size(18.dp)
         )
     }
 }
 
+/**
+ * 5 Fixed Bottom Tabs styled after Apple iOS 18 Frosted Glass Tab Bar
+ * with strict navigationBarsPadding() safe area compliance.
+ */
 @Composable
-fun AppleSwitchRow(
-    title: String,
-    subtitle: String? = null,
-    icon: ImageVector? = null,
-    iconTint: Color = LocalDhikrColors.current.accent,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-    testTag: String = ""
+fun IosFrostedTabBar(
+    currentTab: MainTab,
+    onSelectTab: (MainTab) -> Unit
 ) {
     val colors = LocalDhikrColors.current
-    Row(
+    val view = LocalView.current
+
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp)
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 10.dp)
-            .then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier),
-        verticalAlignment = Alignment.CenterVertically
+            .background(colors.frostedBarBg)
+            .navigationBarsPadding()
     ) {
-        if (icon != null) {
-            AppleIconBadge(icon = icon, tint = iconTint)
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                fontWeight = FontWeight.Normal,
-                color = colors.primaryText
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.secondaryText,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        Spacer(Modifier.width(12.dp))
-        IosSwitch(
-            checked = checked,
-            onCheckedChange = onCheckedChange
-        )
-    }
-}
-
-@Composable
-fun AppleNavigationRow(
-    title: String,
-    value: String? = null,
-    subtitle: String? = null,
-    icon: ImageVector? = null,
-    iconTint: Color = LocalDhikrColors.current.accent,
-    showChevron: Boolean = true,
-    onClick: (() -> Unit)? = null,
-    testTag: String = ""
-) {
-    val colors = LocalDhikrColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp)
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 12.dp)
-            .then(if (testTag.isNotEmpty()) Modifier.testTag(testTag) else Modifier),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (icon != null) {
-            AppleIconBadge(icon = icon, tint = iconTint)
-            Spacer(Modifier.width(12.dp))
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.primaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (!subtitle.isNullOrBlank()) {
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.secondaryText,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-        if (!value.isNullOrBlank()) {
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.secondaryText,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        if (showChevron && onClick != null) {
-            Spacer(Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                contentDescription = null,
-                tint = colors.tertiaryText,
-                modifier = Modifier.size(20.dp)
-            )
-        }
-    }
-}
-
-@Composable
-fun AppleSegmentedControl(
-    options: List<String>,
-    selectedIndex: Int,
-    onOptionSelected: (Int) -> Unit,
-    modifier: Modifier = Modifier,
-    testTagPrefix: String = "segment"
-) {
-    val colors = LocalDhikrColors.current
-    Surface(
-        shape = RoundedCornerShape(11.dp),
-        color = if (colors.isDark) Color(0xFF262629) else Color(0xFFE3E3E8),
-        modifier = modifier
-            .fillMaxWidth()
-            .height(38.dp)
-    ) {
+        HorizontalDivider(thickness = 0.5.dp, color = colors.separator)
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(3.dp),
-            horizontalArrangement = Arrangement.spacedBy(3.dp),
+                .fillMaxWidth()
+                .height(60.dp)
+                .padding(horizontal = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            options.forEachIndexed { index, label ->
-                val isSelected = index == selectedIndex
-                val bgColor by animateColorAsState(
-                    targetValue = if (isSelected) {
-                        if (colors.isDark) Color(0xFF3A3A3E) else Color.White
-                    } else {
-                        Color.Transparent
-                    },
-                    animationSpec = tween(160),
-                    label = "seg_bg"
-                )
-                val textColor by animateColorAsState(
-                    targetValue = if (isSelected) colors.primaryText else colors.secondaryText,
-                    animationSpec = tween(160),
-                    label = "seg_txt"
-                )
-                Surface(
-                    shape = RoundedCornerShape(8.dp),
-                    color = bgColor,
-                    shadowElevation = if (isSelected && !colors.isDark) 1.dp else 0.dp,
+            val items = listOf(
+                Triple(MainTab.TODAY, "اليوم", Icons.Rounded.WbSunny),
+                Triple(MainTab.QURAN, "القرآن", Icons.Rounded.MenuBook),
+                Triple(MainTab.ADHKAR, "الأذكار", Icons.Rounded.AutoStories),
+                Triple(MainTab.ILM, "العلم", Icons.Rounded.School),
+                Triple(MainTab.PRAYER_TOOLS, "الصلاة والأدوات", Icons.Rounded.Explore)
+            )
+            items.forEach { (tab, label, icon) ->
+                val selected = tab == currentTab
+                Column(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { onOptionSelected(index) }
-                        .testTag("${testTagPrefix}_$index")
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = Role.Tab
+                        ) {
+                            if (!selected) {
+                                TapticEngine.segment(view)
+                                onSelectTab(tab)
+                            }
+                        }
+                        .semantics { contentDescription = label }
+                        .testTag("tab_${tab.route}"),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelLarge,
-                            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                            color = textColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (selected) colors.accent else colors.secondaryText,
+                        modifier = Modifier.size(23.dp)
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        text = label,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontSize = 10.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        color = if (selected) colors.accent else colors.secondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -628,175 +544,317 @@ fun AppleSegmentedControl(
 }
 
 /**
- * Calm Apple Fitness concentric rings for Morning Adhkar, Evening Adhkar, and Daily Salawat Goal.
+ * Dynamic Island top capsule notification toast.
  */
 @Composable
-fun AppleFitnessRingsCanvas(
-    morningProgress: Float,
-    eveningProgress: Float,
-    salawatProgress: Float,
+fun DynamicIslandToastHost(
+    message: String?,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalDhikrColors.current
-    val animMorning by animateFloatAsState(
-        targetValue = morningProgress.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "ring_morning"
-    )
-    val animEvening by animateFloatAsState(
-        targetValue = eveningProgress.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "ring_evening"
-    )
-    val animSalawat by animateFloatAsState(
-        targetValue = salawatProgress.coerceIn(0f, 1f),
-        animationSpec = spring(stiffness = Spring.StiffnessLow),
-        label = "ring_salawat"
-    )
-
-    Canvas(modifier = modifier) {
-        val strokeWidth = size.minDimension * 0.115f
-        val gap = strokeWidth * 0.34f
-        val rings = listOf(
-            Triple(0f, colors.accent, animSalawat),
-            Triple(strokeWidth + gap, colors.ringMorning, animMorning),
-            Triple((strokeWidth + gap) * 2f, colors.ringEvening, animEvening)
-        )
-
-        rings.forEach { (insetBase, ringColor, progress) ->
-            val inset = insetBase + strokeWidth / 2f
-            val arcSize = Size(
-                width = (size.width - inset * 2f).coerceAtLeast(1f),
-                height = (size.height - inset * 2f).coerceAtLeast(1f)
-            )
-            val topLeft = Offset(inset, inset)
-
-            drawArc(
-                color = ringColor.copy(alpha = if (colors.isDark) 0.16f else 0.14f),
-                startAngle = 0f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = topLeft,
-                size = arcSize,
-                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
-            )
-
-            val sweep = (progress * 360f).coerceAtLeast(if (progress > 0f) 10f else 0f)
-            if (sweep > 0f) {
-                drawArc(
-                    color = ringColor,
-                    startAngle = -90f,
-                    sweepAngle = sweep,
-                    useCenter = false,
-                    topLeft = topLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .statusBarsPadding()
+            .padding(top = 8.dp, start = 20.dp, end = 20.dp),
+        contentAlignment = Alignment.TopCenter
+    ) {
+        AnimatedVisibility(
+            visible = !message.isNullOrBlank(),
+            enter = slideInVertically(initialOffsetY = { -it }) + fadeIn(),
+            exit = slideOutVertically(targetOffsetY = { -it }) + fadeOut()
+        ) {
+            Surface(
+                shape = CircleShape,
+                color = if (colors.isDark) Color(0xFF1C1C1E) else Color(0xFF111113),
+                shadowElevation = 8.dp,
+                modifier = Modifier.border(0.6.dp, colors.accent.copy(alpha = 0.45f), CircleShape)
+            ) {
+                Text(
+                    text = message.orEmpty(),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
                 )
             }
         }
     }
 }
 
+/**
+ * Lightweight, transparent, scroll-disabled WebView for intra-word Tajweed & Noorania
+ * character coloring without ever breaking Arabic ligatures or separating Tashkeel.
+ */
 @Composable
-fun IosAlertDialog(
-    title: String,
-    message: String,
-    confirmText: String,
-    confirmDestructive: Boolean = true,
-    onDismiss: () -> Unit,
-    onConfirm: () -> Unit
+fun TajweedHtmlView(
+    coloredHtml: String,
+    fontSizeSp: Float = 26f,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDhikrColors.current
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.cardSurface,
-        shape = RoundedCornerShape(18.dp),
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Bold,
-                color = colors.primaryText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        text = {
-            Text(
-                text = message,
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.secondaryText,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth()
-            )
-        },
-        confirmButton = {
-            TextButton(
-                onClick = onConfirm,
-                modifier = Modifier.testTag("ios_alert_confirm")
-            ) {
-                Text(
-                    text = confirmText,
-                    color = if (confirmDestructive) colors.destructive else colors.accent,
-                    fontWeight = FontWeight.Bold
-                )
+    val textColorHex = if (colors.isDark) "#FFFFFF" else "#000000"
+    val fullHtml = remember(coloredHtml, textColorHex, fontSizeSp) {
+        """
+        <!DOCTYPE html>
+        <html lang="ar" dir="rtl">
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+          <style>
+            @font-face {
+              font-family: 'AmiriLocal';
+              src: url('file:///android_res/font/amiri.ttf');
+            }
+            html, body {
+              margin: 0;
+              padding: 4px 2px;
+              background: transparent;
+              color: $textColorHex;
+              font-family: 'AmiriLocal', serif;
+              font-size: ${fontSizeSp}px;
+              line-height: 2.05;
+              text-align: center;
+              direction: rtl;
+              overflow: hidden;
+            }
+          </style>
+        </head>
+        <body>$coloredHtml</body>
+        </html>
+        """.trimIndent()
+    }
+
+    AndroidView(
+        modifier = modifier.fillMaxWidth(),
+        factory = { ctx ->
+            WebView(ctx).apply {
+                setBackgroundColor(AndroidColor.TRANSPARENT)
+                isVerticalScrollBarEnabled = false
+                isHorizontalScrollBarEnabled = false
+                settings.javaScriptEnabled = false
+                settings.allowFileAccess = true
+                isClickable = false
+                isFocusable = false
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = colors.accent)
-            }
+        update = { webView ->
+            webView.loadDataWithBaseURL("file:///android_res/font/", fullHtml, "text/html", "UTF-8", null)
         }
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * 3 Calm Apple Fitness Concentric Progress Rings:
+ * Outer = Quran Wird, Middle = Daily Adhkar, Inner = Salawat Goal.
+ */
 @Composable
-fun AppleTimePickerDialog(
-    title: String,
-    initialHour: Int,
-    initialMinute: Int,
-    onDismiss: () -> Unit,
-    onConfirm: (Int, Int) -> Unit
+fun AppleFitnessRingsCanvas(
+    quranProgress: Float,
+    adhkarProgress: Float,
+    salawatProgress: Float,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalDhikrColors.current
-    val state = rememberTimePickerState(
-        initialHour = initialHour,
-        initialMinute = initialMinute,
-        is24Hour = false
-    )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.cardSurface,
-        titleContentColor = colors.primaryText,
-        shape = RoundedCornerShape(20.dp),
-        title = {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.SemiBold
+    val qAnim by animateFloatAsState(quranProgress.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessLow), label = "rQ")
+    val aAnim by animateFloatAsState(adhkarProgress.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessLow), label = "rA")
+    val sAnim by animateFloatAsState(salawatProgress.coerceIn(0f, 1f), spring(stiffness = Spring.StiffnessLow), label = "rS")
+
+    Canvas(modifier = modifier.size(124.dp)) {
+        val strokeW = 10.dp.toPx()
+        val gap = 4.dp.toPx()
+        val rings = listOf(
+            Triple(colors.green, qAnim, 0),
+            Triple(colors.blue, aAnim, 1),
+            Triple(colors.gold, sAnim, 2)
+        )
+        rings.forEach { (color, progress, idx) ->
+            val inset = strokeW / 2f + idx * (strokeW + gap)
+            val arcSize = Size(size.width - inset * 2, size.height - inset * 2)
+            val topLeft = Offset(inset, inset)
+            drawArc(
+                color = color.copy(alpha = 0.18f),
+                startAngle = -90f,
+                sweepAngle = 360f,
+                useCenter = false,
+                topLeft = topLeft,
+                size = arcSize,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
             )
-        },
-        text = {
-            Box(
-                modifier = Modifier.fillMaxWidth(),
-                contentAlignment = Alignment.Center
-            ) {
-                TimePicker(state = state)
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(state.hour, state.minute) },
-                modifier = Modifier.testTag("time_picker_confirm")
-            ) {
-                Text("حفظ", color = colors.accent, fontWeight = FontWeight.SemiBold)
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("إلغاء", color = colors.secondaryText)
+            if (progress > 0.005f) {
+                drawArc(
+                    color = color,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    topLeft = topLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                )
             }
         }
-    )
+    }
+}
+
+/**
+ * Calm, guilt-free 90-day commitment heatmap (inspired by Apple Health / Activity trends).
+ */
+@Composable
+fun NinetyDayConsistencyGrid(
+    logs: List<DailyLogEntity>,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalDhikrColors.current
+    val logMap = remember(logs) { logs.associateBy { it.dateIso } }
+    val today = remember { LocalDate.now() }
+    val days = remember(today) { (89 downTo 0).map { today.minusDays(it.toLong()).toString() } }
+
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        // 6 rows x 15 columns = 90 days
+        for (row in 0 until 6) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                for (col in 0 until 15) {
+                    val iso = days[row * 15 + col]
+                    val log = logMap[iso]
+                    val score = if (log == null) 0 else {
+                        (if (log.quranPagesRead > 0) 1 else 0) +
+                            (if (log.adhkarCompleted > 0) 1 else 0) +
+                            (if (log.salawatCount > 0) 1 else 0)
+                    }
+                    val cellColor = when {
+                        log?.frozenByExcuse == true -> colors.purple.copy(alpha = 0.55f)
+                        score >= 3 -> colors.green
+                        score == 2 -> colors.green.copy(alpha = 0.65f)
+                        score == 1 -> colors.green.copy(alpha = 0.32f)
+                        else -> colors.tertiaryBackground
+                    }
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(11.dp)
+                            .clip(RoundedCornerShape(3.dp))
+                            .background(cellColor)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ShareStudioBottomSheet(
+    payload: ShareCardPayload,
+    onDismiss: () -> Unit
+) {
+    val context = LocalContext.current
+    val colors = LocalDhikrColors.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedStyle by remember { mutableStateOf(ShareCardStyle.APPLE_EMERALD) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = colors.cardBackground,
+        contentColor = colors.primaryText
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .navigationBarsPadding(),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text(
+                text = "استوديو البطاقات الدعوية",
+                style = MaterialTheme.typography.titleLarge,
+                color = colors.primaryText
+            )
+
+            // Style selector
+            IosSegmentedControl(
+                options = ShareCardStyle.entries.map { it.labelAr },
+                selectedIndex = ShareCardStyle.entries.indexOf(selectedStyle),
+                onSelect = { selectedStyle = ShareCardStyle.entries[it] }
+            )
+
+            // Live Card Preview
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                color = Color(selectedStyle.topColor)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(selectedStyle.goldColor).copy(alpha = 0.35f), RoundedCornerShape(22.dp))
+                        .padding(22.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "✦  ${payload.categoryLabel}  ✦",
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Color(selectedStyle.goldColor)
+                    )
+                    Text(
+                        text = payload.bodyText,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color(selectedStyle.textColor),
+                        textAlign = TextAlign.Center,
+                        lineHeight = 32.sp
+                    )
+                    if (payload.sourceText.isNotBlank()) {
+                        Text(
+                            text = payload.sourceText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(selectedStyle.goldColor)
+                        )
+                    }
+                    Text(
+                        text = "تطبيق ذَكِّر",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = Color(selectedStyle.textColor).copy(alpha = 0.6f)
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = {
+                        ShareCardEngine.shareAsImage(context, payload, selectedStyle)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("share_card_image_btn"),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = colors.accent)
+                ) {
+                    Text("مشاركة كصورة فخمة", fontWeight = FontWeight.Bold)
+                }
+                OutlinedButton(
+                    onClick = {
+                        ShareCardEngine.shareAsText(context, payload)
+                        onDismiss()
+                    },
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(50.dp)
+                        .testTag("share_card_text_btn"),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text("مشاركة كنص", color = colors.primaryText)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+        }
+    }
 }

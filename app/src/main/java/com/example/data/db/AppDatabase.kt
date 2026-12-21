@@ -7,19 +7,33 @@ import androidx.room.RoomDatabase
 
 @Database(
     entities = [
-        DhikrEntity::class,
-        CustomReminderEntity::class,
+        QuranAyahEntity::class,
+        QuranAyahFtsEntity::class,
+        QuranBookmarkEntity::class,
+        QuranReflectionEntity::class,
+        MemorizationCardEntity::class,
+        AdhkarItemEntity::class,
+        ReminderRuleEntity::class,
         DailyLogEntity::class,
-        TasbihItemEntity::class
+        TasbihItemEntity::class,
+        TawbahHabitEntity::class,
+        QadaFastingEntity::class,
+        MutoonProgressEntity::class,
+        NooraniaProgressEntity::class
     ],
-    version = 3,
+    version = 5,
     exportSchema = false
 )
 abstract class AppDatabase : RoomDatabase() {
-    abstract fun dhikrDao(): DhikrDao
-    abstract fun customReminderDao(): CustomReminderDao
+    abstract fun quranDao(): QuranDao
+    abstract fun memorizationDao(): MemorizationDao
+    abstract fun adhkarDao(): AdhkarDao
+    abstract fun reminderDao(): ReminderDao
     abstract fun dailyLogDao(): DailyLogDao
     abstract fun tasbihDao(): TasbihDao
+    abstract fun tawbahDao(): TawbahDao
+    abstract fun qadaFastingDao(): QadaFastingDao
+    abstract fun ilmProgressDao(): IlmProgressDao
 
     companion object {
         @Volatile
@@ -30,7 +44,7 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     context.applicationContext,
                     AppDatabase::class.java,
-                    "dhikr_local.db"
+                    "dhikr_ios18_offline.db"
                 )
                     .fallbackToDestructiveMigration(dropAllTables = true)
                     .build()
