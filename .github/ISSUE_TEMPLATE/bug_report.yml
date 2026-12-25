@@ -1,0 +1,42 @@
+name: Bug Report
+description: Report a crash, bug, or unexpected behavior in Zhakkir
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for helping improve **Zhakkir**! Please provide clear details below so we can reproduce and fix the issue quickly.
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Clear description of the bug.
+      placeholder: Describe the issue...
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Zhakkir
+        2. Go to ...
+        3. Tap ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      placeholder: What should have happened instead?
+  - type: input
+    id: device
+    attributes:
+      label: Android version & device model
+      placeholder: e.g., Android 15, Samsung Galaxy S24
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      placeholder: e.g., v3.0

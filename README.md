@@ -1,20 +1,30 @@
+<div align="center">
+
+<img src="https://abdulrhmanpromax.github.io/icons/zhakkir.png" width="88" alt="Zhakkir Icon" />
+
 # Zhakkir — ذَكِّر
 
+**Offline-first, ad-free Islamic companion Android app built with Kotlin & Jetpack Compose**
+
 [![Build Android APK](https://github.com/abdulrhmanpromax/zhakkir/actions/workflows/build-apk.yml/badge.svg)](https://github.com/abdulrhmanpromax/zhakkir/actions/workflows/build-apk.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-10B981.svg)](LICENSE)
 ![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack%20Compose-7F52FF?logo=kotlin&logoColor=white)
 ![Android](https://img.shields.io/badge/Android-7.0%2B%20(API%2024%E2%80%9336)-3DDC84?logo=android&logoColor=white)
 
-An offline-first, open-source Islamic companion Android app built with **Kotlin** and **Jetpack Compose** — featuring morning & evening Adhkar, periodic reminders with real bundled audio, Quran browsing, Islamic knowledge modules, prayer times, Qibla compass, Zakat calculator, home-screen widgets, and eye-friendly reading themes.
+[Website](https://abdulrhmanpromax.github.io/#zhakkir) · [Download APK](https://github.com/abdulrhmanpromax/zhakkir/releases/latest) · [Report a Bug](https://github.com/abdulrhmanpromax/zhakkir/issues/new/choose) · [Changelog](CHANGELOG.md) · [العربية](#العربية)
 
-[Website](https://abdulrhmanpromax.github.io/#zhakkir) · [Latest Release (APK)](https://github.com/abdulrhmanpromax/zhakkir/releases/latest) · [Report an Issue](https://github.com/abdulrhmanpromax/zhakkir/issues) · [العربية](#العربية)
+<br/>
+
+<img src="https://abdulrhmanpromax.github.io/images/zhakkir.jpg" alt="Zhakkir Showcase" width="100%" />
+
+</div>
 
 ---
 
 ## Key Features
 
 - **Today Dashboard (`اليوم`):** Daily progress overview, contextual reminders, and quick actions.
-- **Adhkar & Ruqyah (`الأذكار`):** Morning, evening, and contextual remembrances with periodic Salawat & audio alerts.
+- **Adhkar & Ruqyah (`الأذكار`):** Morning, evening, and contextual remembrances with periodic Salawat & bundled audio alerts.
 - **Quran (`القرآن`):** Clean offline Surah catalog and distraction-free reading experience.
 - **Islamic Knowledge (`العلم`):** Structured offline content including Hadith, Mutoon, Noorania basics, and Khawater audio reflections.
 - **Prayer & Tools (`الصلاة والأدوات`):**
@@ -32,9 +42,8 @@ An offline-first, open-source Islamic companion Android app built with **Kotlin*
 
 ## Tech Stack & Architecture
 
-- **Language:** Kotlin
-- **UI Framework:** Jetpack Compose + Material 3
-- **Persistence:** Room Database + DataStore / SharedPreferences + local backup manager
+- **Language:** Kotlin · **UI:** Jetpack Compose + Material 3
+- **Persistence:** Room Database, Preferences Repository & local backup manager
 - **Background & Audio:** Exact Alarms, Foreground `MediaPlayback` Service, Quick Settings Tile, AppWidgets
 - **Project Structure:**
   - `data/` — Room DB, DAOs, entities, preferences, repositories, backup & asset loader
@@ -43,8 +52,7 @@ An offline-first, open-source Islamic companion Android app built with **Kotlin*
   - `ui/` — Compose screens, reusable components, theme tokens, and `DhikrAppViewModel`
   - `service/`, `worker/`, `widget/` — Android services, alarm receivers, notifications, and widgets
 - **Application ID:** `com.aistudio.dhikr.krmvqz`
-- **SDK Levels:** `minSdk = 24` (Android 7.0) · `targetSdk = 36`
-- **Version:** `3.0` (`versionCode = 3`)
+- **SDK Levels:** `minSdk = 24` (Android 7.0) · `targetSdk = 36` · **Version:** `3.0` (`versionCode = 3`)
 
 ## Download
 
@@ -52,11 +60,6 @@ Download the latest APK directly from [GitHub Releases](https://github.com/abdul
 
 ## Build from Source
 
-### Prerequisites
-- Android Studio (latest stable) or JDK 17+
-- Android SDK (`compileSdk 36`)
-
-### Steps
 ```bash
 git clone https://github.com/abdulrhmanpromax/zhakkir.git
 cd zhakkir
@@ -65,9 +68,12 @@ cd zhakkir
 
 > To build a signed release (`./gradlew assembleRelease`), set `KEYSTORE_PATH`, `STORE_PASSWORD`, and `KEY_PASSWORD` as environment variables.
 
-## Contributing
+## Community & Governance
 
-Contributions, bug reports, and feature suggestions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a Pull Request.
+- [Contributing Guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
 
 ## License
 
@@ -79,7 +85,7 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE) fo
 
 ## العربية
 
-تطبيق أندرويد إسلامي مفتوح المصدر يعمل **بدون إنترنت**، مبني بـ **Kotlin** و**Jetpack Compose**، ويجمع بين الأذكار اليومية والتذكير الصوتي بالصلاة على النبي ﷺ وأدوات المسلم اليومية في واجهة هادئة ومريحة للعين.
+تطبيق أندرويد إسلامي مفتوح المصدر يعمل **بدون إنترنت** وبدون أي إعلانات، مبني بـ **Kotlin** و**Jetpack Compose**، ويجمع بين الأذكار اليومية والتذكير الصوتي بالصلاة على النبي ﷺ وأدوات المسلم اليومية في واجهة هادئة ومريحة للعين.
 
 ### أبرز المميزات
 - **اليوم:** لوحة يومية واضحة لمتابعة التقدّم والتذكيرات.
@@ -93,6 +99,6 @@ This project is licensed under the **MIT License** — see [LICENSE](LICENSE) fo
 ### التحميل والبناء
 - **تحميل الـ APK الجاهز:** من [صفحة الإصدارات](https://github.com/abdulrhmanpromax/zhakkir/releases/latest).
 - **البناء من المصدر:** نفّذ `./gradlew assembleDebug` بعد استنساخ المستودع.
-- **المساهمة والترخيص:** راجع [CONTRIBUTING.md](CONTRIBUTING.md) و[LICENSE](LICENSE) (رخصة MIT).
+- **المساهمة والأمان والترخيص:** راجع [CONTRIBUTING.md](CONTRIBUTING.md) و[SECURITY.md](SECURITY.md) و[LICENSE](LICENSE) (رخصة MIT).
 
 </div>
